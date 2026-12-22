@@ -516,7 +516,37 @@ test("crafting sale combines requirements, blocks shared quota and exports ticke
 }) => {
   await page.goto("./#/sales");
   await expect(page.locator(".product-card")).toHaveCount(25);
-  await expect(page.locator("svg.catalog-photo")).toHaveCount(22);
+  const originals = page.locator("img.catalog-photo");
+  await expect(originals).toHaveCount(22);
+  await expect
+    .poll(() =>
+      originals.evaluateAll((images) =>
+        images.every(
+          (image) =>
+            (image as HTMLImageElement).complete &&
+            (image as HTMLImageElement).naturalWidth === 100,
+        ),
+      ),
+    )
+    .toBe(true);
+  const magazines = page
+    .locator(".product-card")
+    .filter({ has: page.getByRole("heading", { name: /^Cargador/ }) })
+    .locator("img");
+  await expect(magazines).toHaveCount(9);
+  expect(
+    await magazines.evaluateAll((images) => [
+      ...new Set(images.map((image) => image.getAttribute("src"))),
+    ]),
+  ).toEqual(["/umbra/catalog/originals/cargador_pistol.png"]);
+  await expect(
+    page
+      .locator(".product-card")
+      .filter({
+        has: page.getByRole("heading", { name: "D&P 9", exact: true }),
+      })
+      .locator("img"),
+  ).toHaveAttribute("src", "/umbra/catalog/originals/WEAPON_DP9.png");
   expect(photoRequests).toHaveLength(0);
   await page.getByLabel("Organización", { exact: true }).selectOption("org-0");
   await page

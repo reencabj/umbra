@@ -8,7 +8,7 @@ Se conservan los nombres y los identificadores de los artículos anteriores: **P
 
 Las ventas nuevas guardan una copia de la receta y del precio. Modificar el catálogo no cambia los comprobantes anteriores. Editar una venta conserva su receta original; duplicarla usa la receta vigente. Las ventas anteriores a esta actualización no reciben requisitos retroactivos. Los operadores pueden consultar y vender; solamente los administradores pueden modificar recetas.
 
-Las miniaturas usan las capturas originales a través de una ventana SVG que muestra el artículo. Se descargan tres imágenes compartidas y se reutilizan sin solicitar una URL firmada por artículo. Las fotografías subidas manualmente mantienen el sistema privado de Storage.
+Las miniaturas usan los PNG originales de 100 × 100 píxeles proporcionados por el usuario. D&P 9 usa el modelo WEAPON_DP9; los nueve cargadores comparten cargador_pistol.png. Las imágenes se reutilizan desde la caché del navegador sin solicitar una URL firmada por artículo. Las fotografías subidas manualmente mantienen el sistema privado de Storage.
 
 ## Despliegue y reversión
 
