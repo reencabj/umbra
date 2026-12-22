@@ -75,7 +75,7 @@ select pg_temp.portal_assert((select count(*)=0 from public.client_accounts),'op
 select public.send_message('63333333-3333-4333-8333-333333333333','Respuesta del equipo',gen_random_uuid());
 do $$ declare o public.orders; begin select * into o from public.orders where organization_id='63333333-3333-4333-8333-333333333333' and status='pending'; perform public.cancel_order(o.id,o.version);end$$;
 select set_config('request.jwt.claim.sub','65555555-5555-4555-8555-555555555555',true);
-select pg_temp.portal_assert(exists(select 1 from jsonb_array_elements(public.chat_inbox()) i where (i->>'unread')::int=1),'unread staff reply');
+select pg_temp.portal_assert(exists(select 1 from jsonb_array_elements(public.chat_inbox()) i where (i->>'unread')::int=3),'unread staff reply and initial/updated order cards');
 select public.mark_chat_read('63333333-3333-4333-8333-333333333333');
 select pg_temp.portal_assert(exists(select 1 from jsonb_array_elements(public.chat_inbox()) i where (i->>'unread')::int=0),'mark chat as read');
 select pg_temp.portal_assert(not exists(select 1 from jsonb_array_elements(public.client_portal_data()->'usage') i where (i->>'used')::int>1),'staff cancellation releases customer quota');

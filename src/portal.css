@@ -381,6 +381,148 @@ nav a .unread-badge {
   font-size: 12px;
   color: #858585;
 }
+.staff-chat-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.main-area > main {
+  padding-bottom: 110px;
+}
+.chat-workspace {
+  height: calc(100dvh - 275px);
+}
+.staff-chat-heading > div {
+  min-width: 0;
+}
+.staff-chat-heading h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 215px;
+}
+.staff-chat-window > .search {
+  margin: 12px;
+  flex-shrink: 0;
+}
+.staff-chat-list {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+}
+.staff-chat-list time {
+  margin-left: auto;
+  font-size: 9px;
+  color: #8e8e8e;
+  white-space: nowrap;
+}
+.staff-chat-list > button {
+  padding: 15px 16px;
+}
+.chat-message:has(.chat-order-card) {
+  width: 100%;
+  max-width: 100%;
+  padding: 14px;
+  background: #1a1a1a;
+}
+.chat-order-card {
+  min-width: 0;
+}
+.chat-order-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 14px;
+  font-size: 13px;
+}
+.chat-order-amount {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+}
+.chat-order-amount span {
+  color: #a0a0a0;
+}
+.chat-order-amount b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.chat-order-card > .btn {
+  margin-top: 15px;
+  justify-content: space-between;
+}
+.order-progress {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 6px;
+  display: flex;
+  width: 100%;
+  gap: 0;
+}
+.order-progress li {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  color: #7f7f7f;
+}
+.order-progress li:not(:first-child)::before {
+  content: "";
+  height: 1px;
+  position: absolute;
+  right: 50%;
+  top: 10px;
+  width: 100%;
+  background: #414141;
+}
+.order-progress li.reached:not(:first-child)::before {
+  background: #d4d4d4;
+}
+.order-progress li > span {
+  z-index: 1;
+  background: #1a1a1a;
+  width: 21px;
+  height: 21px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid #484848;
+  border-radius: 50%;
+  font-size: 9px;
+}
+.order-progress li.reached {
+  color: #efefef;
+}
+.order-progress li.reached > span {
+  background: #eee;
+  border-color: #eee;
+  color: #161616;
+}
+.order-progress b {
+  font-size: 10px;
+  font-weight: 500;
+}
+.order-progress-cancelled {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 0 4px;
+  color: #c9c9c9;
+  font-size: 12px;
+}
+.modal .toolbar > .order-progress {
+  flex-basis: 100%;
+  margin: 3px 0 18px;
+}
+.modal .toolbar > .order-progress-cancelled {
+  flex-basis: 100%;
+}
 @media (max-width: 1000px) {
   .customer-main .sales-layout {
     grid-template-columns: 1fr;

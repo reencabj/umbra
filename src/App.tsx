@@ -35,7 +35,8 @@ import Login from "./pages/Login";
 import Logo from "./components/Logo";
 import AuthLayout from "./components/AuthLayout";
 import PseudonymForm from "./components/PseudonymForm";
-import { useChatInbox } from "./lib/chat";
+import { ChatInboxProvider, useChatInbox } from "./lib/chat";
+import StaffChatDock from "./components/StaffChatDock";
 const CustomerPortal = lazy(() => import("./pages/CustomerPortal"));
 const Chats = lazy(() => import("./pages/Chats"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -268,6 +269,7 @@ function Shell() {
           />
         </Modal>
       )}
+      <StaffChatDock />
     </div>
   );
 }
@@ -300,9 +302,11 @@ export default function App() {
   return (
     <ErrorBoundary>
       <Provider>
-        <HashRouter>
-          <Shell />
-        </HashRouter>
+        <ChatInboxProvider>
+          <HashRouter>
+            <Shell />
+          </HashRouter>
+        </ChatInboxProvider>
         <Toaster theme="dark" position="bottom-right" />
       </Provider>
     </ErrorBoundary>

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Copy, Eye, Plus, Pencil, Ban } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "../state";
@@ -25,7 +25,32 @@ export default function Orders() {
   const [to, setTo] = useState("");
   const [status, setStatus] = useState("all");
   const [sort, setSort] = useState("date");
-  const [selected, setSelected] = useState<Order | null>(null);
+  const [params, setParams] = useSearchParams();
+  const requestedId = params.get("order") || "";
+  const [selectedId, setSelectedId] = useState("");
+  const selected = data.orders.find(
+    (o) => o.id === (selectedId || requestedId),
+  );
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    if (!requestedId) return;
+    setOpening(true);
+    let alive = true;
+    void reload().finally(() => {
+      if (alive) setOpening(false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [requestedId, reload]);
+  const closeDetail = () => {
+    setSelectedId("");
+    if (requestedId) {
+      const next = new URLSearchParams(params);
+      next.delete("order");
+      setParams(next, { replace: true });
+    }
+  };
   const [cancel, setCancel] = useState<Order | null>(null);
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState(0);
@@ -68,6 +93,13 @@ export default function Orders() {
         }
       />
       <section className="panel">
+        {requestedId && !selected && (
+          <div className={opening ? "empty" : "inline-error"} role="status">
+            {opening
+              ? "Cargando pedido…"
+              : "El pedido no está disponible. Actualizá los datos para reintentar."}
+          </div>
+        )}
         <div className="toolbar">
           <SearchBox
             value={search}
@@ -162,7 +194,7 @@ export default function Orders() {
                         <button
                           className="icon-button"
                           title="Ver comprobante"
-                          onClick={() => setSelected(o)}
+                          onClick={() => setSelectedId(o.id)}
                         >
                           <Eye size={16} />
                         </button>
@@ -240,7 +272,18 @@ export default function Orders() {
         </div>
       </section>
       {selected && (
-        <TicketModal order={selected} onClose={() => setSelected(null)} />
+        <TicketModal
+          order={selected}
+          onClose={closeDetail}
+          actions={
+            selected.status !== "cancelled" &&
+            (!selected.historical || profile?.role === "admin") ? (
+              <Link className="btn" to={`/sales?edit=${selected.id}`}>
+                Gestionar pedido
+              </Link>
+            ) : undefined
+          }
+        />
       )}{" "}
       {cancel && (
         <Modal

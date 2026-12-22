@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { Send, RefreshCw } from "lucide-react";
 import { formatInTimeZone } from "date-fns-tz";
 import { db, rpc } from "../lib/supabase";
-import type { ChatMessage } from "../lib/types";
+import type { ChatMessage, ChatOrderSummary } from "../lib/types";
+import ChatOrderCard from "./ChatOrderCard";
 import { useApp } from "../state";
 import { errorMessage } from "./ui";
 import { TZ } from "../lib/domain";
@@ -10,12 +11,25 @@ import { TZ } from "../lib/domain";
 export default function ChatThread({
   organizationId,
   onRead,
+  onOpenOrder,
+  initialDraft,
+  onDraftChange,
 }: {
   organizationId: string;
   onRead?: () => void;
+  onOpenOrder?: (id: string) => void;
+  initialDraft?: string;
+  onDraftChange?: (value: string) => void;
 }) {
-  const { session } = useApp();
+  const { session, profile } = useApp();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [orders, setOrders] = useState<Record<string, ChatOrderSummary>>({});
+  const messagesRef = useRef<ChatMessage[]>([]);
+  const draftRef = useRef(initialDraft);
+  draftRef.current = initialDraft;
+  const draftCallback = useRef(onDraftChange);
+  draftCallback.current = onDraftChange;
+  const reachedStart = useRef(false);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -31,7 +45,10 @@ export default function ChatThread({
   useEffect(() => {
     let alive = true;
     setMessages([]);
-    setBody("");
+    messagesRef.current = [];
+    setOrders({});
+    setBody(draftRef.current || "");
+    reachedStart.current = false;
     setError("");
     setLoading(true);
     follow.current = true;
@@ -48,15 +65,37 @@ export default function ChatThread({
         if (error) throw error;
         if (!alive) return;
         const latest = (data || []) as ChatMessage[];
-        setMessages((previous) => {
-          const all = new Map([...previous, ...latest].map((m) => [m.id, m]));
-          return [...all.values()].sort(
-            (a, b) =>
-              a.created_at.localeCompare(b.created_at) ||
-              a.id.localeCompare(b.id),
-          );
-        });
-        setMore(latest.length === 100);
+        const oldest = latest[latest.length - 1];
+        const older =
+          latest.length === 100
+            ? messagesRef.current.filter(
+                (m) =>
+                  m.created_at < oldest.created_at ||
+                  (m.created_at === oldest.created_at && m.id < oldest.id),
+              )
+            : [];
+        const combined = [
+          ...new Map([...older, ...latest].map((m) => [m.id, m])).values(),
+        ].sort(
+          (a, b) =>
+            a.created_at.localeCompare(b.created_at) ||
+            a.id.localeCompare(b.id),
+        );
+        messagesRef.current = combined;
+        setMessages(combined);
+        const ids = combined
+          .filter((m) => m.kind === "order" && m.order_id)
+          .map((m) => m.order_id!);
+        const summary = ids.length
+          ? await rpc<ChatOrderSummary[]>("chat_order_summaries", {
+              p_org: organizationId,
+              p_ids: ids,
+            })
+          : [];
+        if (!alive) return;
+        setOrders(Object.fromEntries(summary.map((o) => [o.id, o])));
+        if (latest.length < 100) reachedStart.current = true;
+        setMore(latest.length === 100 && !reachedStart.current);
         setError("");
         if (document.visibilityState === "visible")
           await rpc("mark_chat_read", { p_org: organizationId });
@@ -86,7 +125,7 @@ export default function ChatThread({
       .on(
         "postgres_changes",
         {
-          event: "INSERT",
+          event: "*",
           schema: "public",
           table: "conversation_messages",
           filter: "organization_id=eq." + organizationId,
@@ -124,10 +163,34 @@ export default function ChatThread({
         .limit(100);
       if (error) throw error;
       setMessages((previous) => [
-        ...(data as ChatMessage[]).reverse(),
-        ...previous,
+        ...new Map(
+          [...(data as ChatMessage[]).reverse(), ...previous].map((m) => [
+            m.id,
+            m,
+          ]),
+        ).values(),
       ]);
+      const all = [
+        ...new Map(
+          [...(data as ChatMessage[]), ...messagesRef.current].map((m) => [
+            m.id,
+            m,
+          ]),
+        ).values(),
+      ];
+      messagesRef.current = all;
+      const ids = all
+        .filter((m) => m.kind === "order" && m.order_id)
+        .map((m) => m.order_id!);
+      if (ids.length) {
+        const summary = await rpc<ChatOrderSummary[]>("chat_order_summaries", {
+          p_org: organizationId,
+          p_ids: ids,
+        });
+        setOrders(Object.fromEntries(summary.map((o) => [o.id, o])));
+      }
       setMore(data.length === 100);
+      if (data.length < 100) reachedStart.current = true;
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -163,6 +226,7 @@ export default function ChatThread({
         ),
       );
       setBody("");
+      draftCallback.current?.("");
       requestKey.current = crypto.randomUUID();
       await rpc("mark_chat_read", { p_org: organizationId });
       readCallback.current?.();
@@ -211,7 +275,16 @@ export default function ChatThread({
                 {formatInTimeZone(m.created_at, TZ, "dd/MM · HH:mm")}
               </time>
             </header>
-            <p>{m.body}</p>
+            {m.kind === "order" && m.order_id ? (
+              <ChatOrderCard
+                orderId={m.order_id}
+                order={orders[m.order_id]}
+                staff={profile?.role !== "client"}
+                onOpenOrder={onOpenOrder}
+              />
+            ) : (
+              <p>{m.body}</p>
+            )}
           </article>
         ))}
       </div>
@@ -245,6 +318,7 @@ export default function ChatThread({
           value={body}
           onChange={(e) => {
             setBody(e.target.value);
+            draftCallback.current?.(e.target.value);
             requestKey.current = crypto.randomUUID();
           }}
           onKeyDown={(e) => {

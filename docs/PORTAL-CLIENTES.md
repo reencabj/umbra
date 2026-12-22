@@ -27,12 +27,19 @@ Las reservas de los clientes comparten el mismo bloqueo transaccional de las ven
 
 Cada organización tiene una conversación privada de texto. El cliente la abre desde el botón flotante **Chat con UMBRA**. Administradores y operadores responden desde **Chats**. Los mensajes se guardan, se actualizan mediante Realtime y muestran mensajes no leídos. Si la conexión se interrumpe, la consulta periódica mantiene la conversación actualizada.
 
+El equipo también puede abrir **Chats** desde el botón flotante de cualquier sección. Muestra conversaciones con actividad, ordenadas por su última actualización, y conserva el borrador de cada banda mientras dura la sesión. La flecha permite ampliar la conversación en la sección de Chats.
+
+Cada pedido nuevo crea una única tarjeta **Pedido realizado** dentro de su conversación. El equipo usa **Ir al pedido → Gestionar pedido** para trabajar sobre ese pedido. El cliente usa **Ver pedido** para abrir exclusivamente su comprobante. La barra muestra Pendiente, Confirmado o Entregado; un pedido anulado aparece separado como anulado.
+
+Los cambios de estado actualizan la tarjeta original, reordenan la bandeja y vuelven a mostrarla como no leída para los demás participantes. El importe y el estado se obtienen desde el pedido actual mediante una función con permisos, sin exponer notas internas. Si se corrige la organización del pedido, su tarjeta pasa al chat correcto. No se generan tarjetas retroactivas para pedidos anteriores ni importaciones históricas.
+
 Las contraseñas no se almacenan en las tablas del portal. Las políticas de la base y las funciones de servidor restringen cada organización a sus propios pedidos y mensajes. Deshabilitar la cuenta o la organización bloquea inmediatamente nuevas consultas y operaciones aunque exista una sesión anterior.
 
 ## Componentes de despliegue
 
 - Migración `customer_portal`, que añade tablas, funciones y políticas sin reescribir pedidos ni precios.
 - Migraciones `customer_provisioning_intents` y `customer_provisioning_service`, para la creación atómica de cuentas mediante Auth Admin y sus permisos de servidor.
+- Migración `order_chat_events`, con tarjetas automáticas transaccionales y consulta protegida del estado actual del pedido.
 - Edge Function `portal-access`, que verifica la identidad real y el permiso de administrador antes de provisionar cuentas.
 - Frontend publicado mediante el flujo habitual de GitHub Pages.
 - La publicación Realtime incluye únicamente la tabla nueva `conversation_messages`; sus permisos se aplican también a las suscripciones.

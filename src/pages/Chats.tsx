@@ -1,11 +1,13 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { MessageSquare } from "lucide-react";
 import { useChatInbox } from "../lib/chat";
 import { PageTitle, SearchBox } from "../components/ui";
 import ChatThread from "../components/ChatThread";
 export default function Chats() {
   const { inbox, refresh, error } = useChatInbox();
-  const [selected, setSelected] = useState("");
+  const [params] = useSearchParams();
+  const [selected, setSelected] = useState(params.get("organization") || "");
   const [search, setSearch] = useState("");
   const current = inbox.find((c) => c.organization_id === selected);
   return (

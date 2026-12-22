@@ -1,5 +1,13 @@
 # Validación de UMBRA
 
+## Chat flotante y seguimiento de pedidos — 22/12/2026
+
+- 42 pruebas unitarias, las invariantes PostgreSQL y 17 pruebas de navegador locales pasaron. El escenario antiguo de creación completa se mantiene opcional y omitido de forma predeterminada.
+- Pruebas nuevas de base: una tarjeta por pedido incluso con reintentos; importe final con lavado; confirmación, entrega y anulación sobre el mismo mensaje; no leídos por cambios del equipo; orden por actividad; restricciones de organización y reasignación sin exponer el pedido al cliente anterior.
+- Pruebas nuevas de navegador: flotante en distintas secciones, búsqueda y orden de conversaciones activas, borrador al navegar/reabrir, enlace al pedido exacto, detalle propio sin controles de trabajador, estados y vista móvil.
+- Supabase real con cuentas temporales: dos envíos simultáneos de la misma solicitud producen un único pedido y tarjeta; INSERT/UPDATE llegan por Realtime al cliente correcto; confirmación queda no leída para el cliente aunque haya creado el pedido; entrega y anulación conservan una tarjeta. Las ventas creadas por trabajadores también generan su aviso.
+- Chrome con Supabase real: abrir conversación desde otra sección, seguir **Ir al pedido**, gestionar su estado y observar la actualización del progreso en el navegador del cliente. El respaldo previo contiene el commit `4dd9bad` y las tablas, funciones y políticas anteriores al cambio. Los datos y credenciales de las pruebas se mantienen fuera del repositorio.
+
 ## Portal de clientes — 22/12/2026
 
 - Respaldo previo del commit `63c3d94`, código, historial Git, tablas y auditoría. Restauración local verificada: 88 pedidos, 419 detalles, 11 perfiles y 990 auditorías. La ampliación conserva siete fotografías privadas con tamaño y SHA-256 verificados; no contiene contraseñas de Auth ni secretos SMTP.

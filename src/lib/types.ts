@@ -189,13 +189,22 @@ export interface ChatMessage {
   sender_role: Profile["role"];
   body: string;
   created_at: string;
+  kind?: "text" | "order";
+  order_id?: string | null;
+  activity_at?: string;
+  activity_by?: string | null;
 }
+export type ChatOrderSummary = Pick<
+  Order,
+  "id" | "number" | "status" | "total" | "payment"
+>;
 export interface ChatInbox {
   organization_id: string;
   organization_name: string;
   last_message: string | null;
   last_at: string | null;
   unread: number;
+  order_activity_at?: string | null;
 }
 export const statusLabel: Record<Status, string> = {
   pending: "Pendiente",

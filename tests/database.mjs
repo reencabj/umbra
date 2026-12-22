@@ -77,6 +77,26 @@ try {
   console.log(
     "PASS: customer isolation, curated history, server-owned pending orders, chat isolation, unread receipts and immediate revocation.",
   );
+  const orderChat = await db.exec(
+    await readFile("tests/order-chat.sql", "utf8"),
+  );
+  if (
+    !orderChat.some((x) =>
+      x.rows?.some((r) => r.result === "ALL ORDER CHAT ASSERTIONS PASSED"),
+    )
+  )
+    throw Error("Order chat assertions did not complete");
+  console.log(
+    "PASS: atomic order cards, idempotency, current states, activity ordering, unread staff updates, permissions and organization reassignment.",
+  );
+} catch (error) {
+  console.error(
+    "DATABASE VALIDATION FAILED:",
+    error.message,
+    error.code || "",
+    error.where || "",
+  );
+  process.exitCode = 1;
 } finally {
   await db.close();
 }

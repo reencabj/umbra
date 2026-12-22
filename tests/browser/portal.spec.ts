@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 let submissions: Record<string, unknown>[] = [];
 let loginPayload: Record<string, unknown> | null = null;
 let rawStaffReads: string[] = [];
+let fixtureMessages: any[] = [];
+let fixtureTables: Record<string, any[]> = {};
 const org = "73333333-3333-4333-8333-333333333333";
 const other = "74444444-4444-4444-8444-444444444444";
 
@@ -154,6 +156,8 @@ test.beforeEach(async ({ page }, info) => {
       created_at: "2026-12-22T03:01:00Z",
     },
   ];
+  fixtureMessages = messages;
+  fixtureTables = tables;
   const read = new Set<string>();
   if (!login)
     await page.addInitScript(
@@ -208,19 +212,57 @@ test.beforeEach(async ({ page }, info) => {
     if (url.pathname === "/rest/v1/rpc/chat_inbox")
       return json(
         (staff ? tables.organizations : [tables.organizations[0]]).map(
-          (row: any) => ({
-            organization_id: row.id,
-            organization_name: row.name,
-            last_message:
-              messages.filter((m) => m.organization_id === row.id).at(-1)
-                ?.body || null,
-            last_at:
-              messages.filter((m) => m.organization_id === row.id).at(-1)
-                ?.created_at || null,
-            unread: read.has(row.id) ? 0 : 1,
-          }),
+          (row: any) => {
+            const list = messages
+              .filter((m: any) => m.organization_id === row.id)
+              .sort((a: any, b: any) =>
+                (a.activity_at || a.created_at).localeCompare(
+                  b.activity_at || b.created_at,
+                ),
+              );
+            return {
+              organization_id: row.id,
+              organization_name: row.name,
+              last_message: list.at(-1)?.body || null,
+              last_at:
+                (list.at(-1) as any)?.activity_at ||
+                list.at(-1)?.created_at ||
+                null,
+              order_activity_at:
+                list
+                  .filter((m: any) => m.kind === "order")
+                  .map((m: any) => m.activity_at || m.created_at)
+                  .at(-1) || null,
+              unread: read.has(row.id)
+                ? 0
+                : list.filter(
+                    (m: any) => (m.activity_by || m.sender_id) !== user.id,
+                  ).length,
+            };
+          },
         ),
       );
+    if (url.pathname === "/rest/v1/rpc/chat_order_summaries") {
+      const p = req.postDataJSON();
+      const all = [
+        ...new Map(
+          [...portal.orders, ...tables.orders].map((o: any) => [o.id, o]),
+        ).values(),
+      ];
+      return json(
+        all
+          .filter(
+            (o: any) => o.organization_id === p.p_org && p.p_ids.includes(o.id),
+          )
+          .map((o: any) => ({
+            id: o.id,
+            number: o.number,
+            status: o.status,
+            payment: o.payment,
+            total: o.total,
+          })),
+      );
+    }
     if (url.pathname === "/rest/v1/rpc/mark_chat_read") {
       read.add(req.postDataJSON().p_org);
       return json(null);
@@ -452,4 +494,134 @@ test("staff chat preserves the staff application and lets operators reply to eac
     "Coordinamos la entrega por acá.",
   );
   await expect(page.getByRole("log")).toContainText("MOSCU");
+});
+
+test("staff chat floating inbox persists across screens, sorts active chats and links to its exact order", async ({
+  page,
+}) => {
+  fixtureTables.organizations.push({
+    id: "quiet-org",
+    name: "Sin actividad",
+    code: "QUIET",
+    active: true,
+    notes: "",
+    contact_status: "Pendiente",
+  });
+  fixtureTables.orders[0].status = "pending";
+  fixtureMessages.push({
+    id: "order-card",
+    organization_id: org,
+    sender_id: "fixture-customer",
+    sender_name: "Families",
+    sender_role: "client",
+    kind: "order",
+    order_id: "old-order",
+    body: "Pedido realizado #42 · Pendiente",
+    created_at: new Date().toISOString(),
+    activity_at: new Date().toISOString(),
+  });
+  await page.goto("./#/products");
+  await page
+    .getByRole("button", { name: "Abrir chats del equipo", exact: true })
+    .click();
+  const dock = page.getByRole("dialog", {
+    name: "Chats del equipo",
+    exact: true,
+  });
+  await expect(dock.locator(".staff-chat-list > button b")).toHaveText([
+    "Families",
+    "Requiem",
+  ]);
+  await expect(dock).not.toContainText("Sin actividad");
+  await dock.getByRole("button", { name: /Families/ }).click();
+  await expect(dock).toContainText("Pedido realizado");
+  await expect(dock.getByLabel("Estado del pedido: Pendiente")).toBeVisible();
+  await dock
+    .getByLabel("Mensaje", { exact: true })
+    .fill("Borrador al cambiar de pantalla");
+  await page.getByRole("link", { name: "Pedidos", exact: true }).click();
+  await expect(dock.getByLabel("Mensaje", { exact: true })).toHaveValue(
+    "Borrador al cambiar de pantalla",
+  );
+  await page.screenshot({ path: "work/chat-flotante-escritorio.png" });
+  await dock.getByRole("link", { name: "Ir al pedido", exact: true }).click();
+  await expect(page).toHaveURL(/#\/orders\?order=old-order$/);
+  await expect(dock).toHaveCount(0);
+  const ticket = page.getByRole("dialog", {
+    name: "Comprobante #00042",
+    exact: true,
+  });
+  await expect(ticket).toBeVisible();
+  await expect(ticket.getByLabel("Estado del pedido: Pendiente")).toBeVisible();
+  await expect(
+    ticket.getByRole("link", { name: "Gestionar pedido" }),
+  ).toHaveAttribute("href", /#\/sales\?edit=old-order/);
+  await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .getByRole("button", { name: "Abrir chats del equipo", exact: true })
+    .click();
+  await expect(dock.getByLabel("Mensaje", { exact: true })).toHaveValue(
+    "Borrador al cambiar de pantalla",
+  );
+  const bounds = await dock.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
+  expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(844);
+  await page.screenshot({ path: "work/chat-flotante-celular.png" });
+});
+
+test("customer order card follows current status and opens the own order without staff controls", async ({
+  page,
+}) => {
+  fixtureTables.orders[0].status = "pending";
+  fixtureMessages.push({
+    id: "order-card",
+    organization_id: org,
+    sender_id: "fixture-customer",
+    sender_name: "Families",
+    sender_role: "client",
+    kind: "order",
+    order_id: "old-order",
+    body: "Pedido realizado #42 · Pendiente",
+    created_at: new Date().toISOString(),
+    activity_at: new Date().toISOString(),
+  });
+  await page.goto("./");
+  await page
+    .getByRole("button", { name: "Abrir chat con UMBRA", exact: true })
+    .click();
+  const chat = page.getByRole("dialog", {
+    name: "Chat con UMBRA",
+    exact: true,
+  });
+  await expect(chat.getByLabel("Estado del pedido: Pendiente")).toBeVisible();
+  for (const [status, label] of [
+    ["confirmed", "Confirmado"],
+    ["delivered", "Entregado"],
+  ]) {
+    fixtureTables.orders[0].status = status;
+    fixtureMessages.at(-1).activity_at = new Date().toISOString();
+    await page.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange")),
+    );
+    await expect(chat.getByLabel("Estado del pedido: " + label)).toBeVisible();
+  }
+  fixtureTables.orders[0].status = "cancelled";
+  fixtureMessages.at(-1).activity_at = new Date().toISOString();
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect(chat).toContainText("Pedido anulado");
+  await expect(chat.getByLabel("Estado del pedido: Entregado")).toHaveCount(0);
+  await chat.getByRole("button", { name: "Ver pedido", exact: true }).click();
+  const ticket = page.getByRole("dialog", {
+    name: "Comprobante #00042",
+    exact: true,
+  });
+  await expect(ticket).toContainText("Pedido anulado");
+  await expect(
+    ticket.getByRole("link", { name: "Gestionar pedido" }),
+  ).toHaveCount(0);
+  expect(rawStaffReads).toEqual([]);
 });

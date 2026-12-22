@@ -428,6 +428,11 @@ export default function CustomerPortal() {
             key={data.organization.id}
             organizationId={data.organization.id}
             onRead={() => void refresh()}
+            onOpenOrder={(id) => {
+              setChatOpen(false);
+              setTicketId(id);
+              void reload();
+            }}
           />
         </section>
       )}

@@ -1,0 +1,54 @@
+begin;
+create function pg_temp.check_chat(ok boolean,message text) returns void language plpgsql as $$begin if ok is distinct from true then raise exception 'ORDER CHAT TEST FAILED: %',message;end if;end$$;
+insert into public.authorized_users(email,role) values('order-chat-admin@example.invalid','admin'),('order-chat-op@example.invalid','operator');
+insert into auth.users(id,email) values('81111111-1111-4111-8111-111111111111','order-chat-admin@example.invalid'),('82222222-2222-4222-8222-222222222222','order-chat-op@example.invalid');
+insert into public.organizations(id,name,code,notes) values('83333333-3333-4333-8333-333333333333','ORDER CHAT A','__ORDER_CHAT_A__','SECRET_ORG_A'),('84444444-4444-4444-8444-444444444444','ORDER CHAT B','__ORDER_CHAT_B__','SECRET_ORG_B');
+insert into auth.users(id,email,raw_user_meta_data) values
+('85555555-5555-4555-8555-555555555555','order-chat-a@clientes.umbra.invalid',jsonb_build_object('umbra_client_token',public.prepare_client_account('81111111-1111-4111-8111-111111111111','83333333-3333-4333-8333-333333333333','order-chat-a',true))),
+('86666666-6666-4666-8666-666666666666','order-chat-b@clientes.umbra.invalid',jsonb_build_object('umbra_client_token',public.prepare_client_account('81111111-1111-4111-8111-111111111111','84444444-4444-4444-8444-444444444444','order-chat-b',true)));
+select set_config('request.jwt.claim.sub','85555555-5555-4555-8555-555555555555',true);
+set local role authenticated;
+select set_config('chat.payload',jsonb_build_object('request_key',gen_random_uuid(),'payment','black','items',jsonb_build_array(jsonb_build_object('product_id',(select value->>'id' from jsonb_array_elements(public.client_portal_data()->'products') where value->>'name'='Pistola Puissance'),'quantity',1)))::text,true);
+select set_config('chat.order',public.submit_client_order(current_setting('chat.payload')::jsonb)::text,true);
+select set_config('chat.message',(select id::text from public.conversation_messages where order_id=current_setting('chat.order')::uuid),true);
+select pg_temp.check_chat(public.submit_client_order(current_setting('chat.payload')::jsonb)=current_setting('chat.order')::uuid,'request retry returns the same order');
+select pg_temp.check_chat((select count(*)=1 from public.conversation_messages where kind='order' and order_id=current_setting('chat.order')::uuid),'one automatic message per order, including retries');
+select pg_temp.check_chat((public.chat_order_summaries('83333333-3333-4333-8333-333333333333',array[current_setting('chat.order')::uuid])->0->>'status')='pending','current pending state');
+select pg_temp.check_chat((public.chat_order_summaries('83333333-3333-4333-8333-333333333333',array[current_setting('chat.order')::uuid])->0->>'total')::int=10500,'summary uses final order price and washing, not initial zero subtotal');
+select pg_temp.check_chat(public.chat_order_summaries('83333333-3333-4333-8333-333333333333',array[current_setting('chat.order')::uuid])::text not like '%SECRET_%','summary excludes internal notes');
+do $$declare blocked boolean:=false;begin
+ begin insert into public.conversation_messages(organization_id,sender_id,sender_name,sender_role,body,request_key,kind,order_id) values('83333333-3333-4333-8333-333333333333',auth.uid(),'FORGED','admin','FORGED',gen_random_uuid(),'order',gen_random_uuid());exception when insufficient_privilege then blocked:=true;end;
+ perform pg_temp.check_chat(blocked,'customers cannot forge structured order messages');
+end$$;
+select public.send_message('83333333-3333-4333-8333-333333333333','Pedido realizado #99999',gen_random_uuid());
+select pg_temp.check_chat(exists(select 1 from public.conversation_messages where body='Pedido realizado #99999' and kind='text' and order_id is null),'typed text cannot become a structured order card');
+select public.mark_chat_read('83333333-3333-4333-8333-333333333333');
+select set_config('request.jwt.claim.sub','86666666-6666-4666-8666-666666666666',true);
+select pg_temp.check_chat(jsonb_array_length(public.chat_order_summaries('84444444-4444-4444-8444-444444444444',array[current_setting('chat.order')::uuid]))=0,'foreign order ids cannot be used in an own-org query');
+do $$declare blocked boolean:=false;begin
+ begin perform public.chat_order_summaries('83333333-3333-4333-8333-333333333333',array[current_setting('chat.order')::uuid]);exception when insufficient_privilege then blocked:=true;end;
+ perform pg_temp.check_chat(blocked,'foreign conversation summary denied');
+end$$;
+select set_config('request.jwt.claim.sub','82222222-2222-4222-8222-222222222222',true);
+select public.save_order(jsonb_build_object('pricing_version',2,'crafting_version',1,'request_key',gen_random_uuid(),'organization_id','84444444-4444-4444-8444-444444444444','payment','white','status','pending','items',jsonb_build_array(jsonb_build_object('product_id',(select id from public.products where name='Chaleco'),'quantity',1))));
+select public.save_order(jsonb_build_object('pricing_version',2,'crafting_version',1,'id',current_setting('chat.order'),'version',1,'organization_id','83333333-3333-4333-8333-333333333333','payment','black','status','confirmed','notes','SECRET_ORDER','items',(current_setting('chat.payload')::jsonb)->'items'));
+select pg_temp.check_chat((public.chat_inbox()->0->>'organization_id')='83333333-3333-4333-8333-333333333333','status update brings its conversation to the top');
+select pg_temp.check_chat((select id=current_setting('chat.message')::uuid from public.conversation_messages where order_id=current_setting('chat.order')::uuid),'confirmation updates the original card, without duplicate messages');
+select set_config('request.jwt.claim.sub','85555555-5555-4555-8555-555555555555',true);
+select pg_temp.check_chat((public.chat_inbox()->0->>'unread')::int=1,'staff update is unread even though the customer created the order card');
+select pg_temp.check_chat((public.chat_order_summaries('83333333-3333-4333-8333-333333333333',array[current_setting('chat.order')::uuid])->0->>'status')='confirmed','confirmation visible to own customer');
+select public.mark_chat_read('83333333-3333-4333-8333-333333333333');
+select pg_temp.check_chat((public.chat_inbox()->0->>'unread')::int=0,'order updates can be marked as read');
+select set_config('request.jwt.claim.sub','82222222-2222-4222-8222-222222222222',true);
+select public.save_order(jsonb_build_object('pricing_version',2,'crafting_version',1,'id',current_setting('chat.order'),'version',2,'organization_id','83333333-3333-4333-8333-333333333333','payment','black','status','delivered','items',(current_setting('chat.payload')::jsonb)->'items'));
+select pg_temp.check_chat((public.chat_order_summaries('83333333-3333-4333-8333-333333333333',array[current_setting('chat.order')::uuid])->0->>'status')='delivered','delivered state is current');
+select public.save_order(jsonb_build_object('pricing_version',2,'crafting_version',1,'id',current_setting('chat.order'),'version',3,'organization_id','84444444-4444-4444-8444-444444444444','payment','black','status','confirmed','items',(current_setting('chat.payload')::jsonb)->'items'));
+select set_config('request.jwt.claim.sub','85555555-5555-4555-8555-555555555555',true);
+select pg_temp.check_chat(jsonb_array_length(public.chat_order_summaries('83333333-3333-4333-8333-333333333333',array[current_setting('chat.order')::uuid]))=0,'a reassigned order no longer exposes its details to the former organization');
+select pg_temp.check_chat((select count(*)=0 from public.conversation_messages where id=current_setting('chat.message')::uuid),'reassigned card follows its order to the correct chat');
+select set_config('request.jwt.claim.sub','82222222-2222-4222-8222-222222222222',true);
+select public.cancel_order(current_setting('chat.order')::uuid,4);
+select pg_temp.check_chat((public.chat_order_summaries('84444444-4444-4444-8444-444444444444',array[current_setting('chat.order')::uuid])->0->>'status')='cancelled','cancellation preserved as cancelled, never shown as delivered');
+select pg_temp.check_chat((select count(*)=1 from public.conversation_messages where order_id=current_setting('chat.order')::uuid),'editing, delivery, reassignment and cancellation retain exactly one card');
+select 'ALL ORDER CHAT ASSERTIONS PASSED' result;
+rollback;

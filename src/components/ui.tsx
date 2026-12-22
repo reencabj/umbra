@@ -17,6 +17,7 @@ import { useApp } from "../state";
 import Logo from "./Logo";
 import { productPhotos } from "../lib/photos";
 import { catalogPhoto } from "../lib/catalog-photos";
+import OrderProgress from "./OrderProgress";
 export const errorMessage = (e: unknown) =>
   e instanceof Error
     ? e.message
@@ -262,9 +263,11 @@ export function Form({
 export function TicketModal({
   order,
   onClose,
+  actions,
 }: {
   order: Order;
   onClose: () => void;
+  actions?: ReactNode;
 }) {
   const { data, clientData } = useApp();
   const settings = (data?.settings || clientData?.settings)!;
@@ -298,6 +301,7 @@ export function TicketModal({
       onClose={onClose}
     >
       <div className="toolbar">
+        <OrderProgress status={order.status} />
         <label className="check">
           <input
             type="checkbox"
@@ -320,6 +324,7 @@ export function TicketModal({
         <div className="ticket-total">{money(order.total)}</div>
       </div>
       <div className="modal-actions">
+        {actions}
         <button className="btn" onClick={() => void png()}>
           <Download size={16} /> PNG
         </button>
