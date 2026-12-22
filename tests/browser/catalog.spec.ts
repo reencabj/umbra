@@ -2,8 +2,11 @@ import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
 let photoRequests: string[][] = [];
+let craftWrites: Record<string, unknown>[] = [];
 test.beforeEach(async ({ page }, testInfo) => {
   photoRequests = [];
+  craftWrites = [];
+  const withCrafting = testInfo.title.includes("crafting");
   const withPhotos = testInfo.title.includes("photo cache");
   const profile = {
     id: "fixture-user",
@@ -136,6 +139,16 @@ test.beforeEach(async ({ page }, testInfo) => {
       { organization_id: "org-1", category_id: "cat-0", weekly_limit: 1 },
     ],
   };
+  if (withCrafting) {
+    const catalog = JSON.parse(
+      await readFile(
+        new URL("../fixtures/crafting.json", import.meta.url),
+        "utf8",
+      ),
+    );
+    tables.products = catalog.products;
+    tables.prices = catalog.prices;
+  }
   await page.addInitScript(
     ({ token, expires, user }) => {
       localStorage.setItem(
@@ -163,6 +176,73 @@ test.beforeEach(async ({ page }, testInfo) => {
         },
       });
     const url = new URL(route.request().url());
+    if (
+      withCrafting &&
+      url.pathname === "/rest/v1/rpc/save_product" &&
+      route.request().method() === "POST"
+    ) {
+      const { p } = route.request().postDataJSON();
+      const existing = tables.products.find((v: any) => v.id === p.id);
+      Object.assign(existing!, p);
+      Object.assign(
+        tables.prices.find((v: any) => v.product_id === p.id)!,
+        { white: p.white, black: p.black },
+      );
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(p.id),
+      });
+    }
+    if (
+      withCrafting &&
+      url.pathname === "/rest/v1/rpc/save_order" &&
+      route.request().method() === "POST"
+    ) {
+      const { p } = route.request().postDataJSON();
+      craftWrites.push(p);
+      const items = p.items.map((line: any) => {
+        const product: any = tables.products.find(
+          (v: any) => v.id === line.product_id,
+        );
+        const price: any = tables.prices.find(
+          (v: any) => v.product_id === line.product_id,
+        );
+        return {
+          ...product,
+          ...line,
+          product_name: product.name,
+          order_id: "craft-sale",
+          unit_price: price[p.payment],
+        };
+      });
+      const subtotal = items.reduce(
+        (a: number, i: any) => a + i.quantity * i.unit_price,
+        0,
+      );
+      const washing = p.payment === "black" ? Math.round(subtotal * 0.5) : 0;
+      tables.order_items.push(...items);
+      tables.orders.push({
+        id: "craft-sale",
+        number: 8,
+        organization_id: p.organization_id,
+        organization_name: "Families",
+        business_date: "2026-10-27",
+        occurred_at: null,
+        payment: p.payment,
+        status: p.status,
+        subtotal,
+        washing,
+        washing_bps: p.payment === "black" ? 5000 : 0,
+        total: subtotal + washing,
+        version: 1,
+      });
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify("craft-sale"),
+      });
+    }
     if (
       url.pathname === "/rest/v1/rpc/save_pseudonym" &&
       route.request().method() === "POST"
@@ -429,4 +509,98 @@ test("mobile catalog keeps three compact columns and a reachable menu", async ({
   await expect(
     page.getByRole("button", { name: "Abrir menú" }),
   ).toBeInViewport();
+});
+
+test("crafting sale combines requirements, blocks shared quota and exports ticket and reports", async ({
+  page,
+}) => {
+  await page.goto("./#/sales");
+  await expect(page.locator(".product-card")).toHaveCount(25);
+  await expect(page.locator("svg.catalog-photo")).toHaveCount(22);
+  expect(photoRequests).toHaveLength(0);
+  await page.getByLabel("Organización", { exact: true }).selectOption("org-0");
+  await page
+    .getByLabel("Cantidad Pistola Puissance", { exact: true })
+    .fill("3");
+  await page.getByLabel("Cantidad Pistola .50", { exact: true }).fill("2");
+  const requirements = page.locator(".order-summary .crafting-summary");
+  await expect(requirements).toContainText("Cobre60");
+  await expect(requirements).toContainText("Hierro40");
+  await expect(requirements).toContainText("Cuerpo3");
+  await expect(requirements).toContainText("Cañón2");
+  await expect(
+    page.getByRole("button", { name: "Agregar MK26", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Negro", exact: true }).click();
+  await expect(page.locator(".grand-total")).toContainText("53.400");
+  await page.screenshot({ path: "work/crafting-desktop.png", fullPage: true });
+  await page
+    .getByRole("button", { name: "Confirmar pedido", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Registrar venta", exact: true })
+    .click();
+  await expect(page.locator("#ticket-export")).toContainText("60 × Cobre");
+  await expect(page.locator("#ticket-export")).toContainText("40 × Hierro");
+  await expect(page.locator("#ticket-export")).toContainText("LAVADO (50%)");
+  expect(craftWrites).toHaveLength(1);
+  expect(craftWrites[0].items).toEqual([
+    { product_id: "p-0", quantity: 3 },
+    { product_id: "p-1", quantity: 2 },
+  ]);
+  const pngEvent = page.waitForEvent("download");
+  await page.getByRole("button", { name: "PNG", exact: true }).click();
+  await (await pngEvent).saveAs("work/crafting-ticket.png");
+  await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await page.getByRole("link", { name: "Reportes", exact: true }).click();
+  await page.getByLabel("Fecha del cierre").fill("2026-10-27");
+  await page.getByRole("button", { name: "Generar reporte" }).click();
+  await expect(page.locator(".report-preview")).toContainText("60 × Cobre");
+  const csvEvent = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Descargar CSV" }).click();
+  await (await csvEvent).saveAs("work/crafting-report.csv");
+  expect(await readFile("work/crafting-report.csv", "utf8")).toContain(
+    "60 × Cobre",
+  );
+  const excelEvent = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Descargar Excel" }).click();
+  await (await excelEvent).saveAs("work/crafting-report.xlsx");
+  const { default: ExcelJS } = await import("exceljs");
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.readFile("work/crafting-report.xlsx");
+  expect(book.getWorksheet("Materiales y partes")!.rowCount).toBe(5);
+});
+
+test("crafting recipes are editable and the compact mobile catalog retains three columns", async ({
+  page,
+}) => {
+  await page.goto("./#/products");
+  const row = page
+    .getByRole("row")
+    .filter({ has: page.getByText("Pistola Puissance", { exact: true }) });
+  await row.getByRole("button", { name: "Editar", exact: true }).click();
+  await page.getByLabel("Material", { exact: true }).fill("Acero");
+  await page.getByLabel("Cantidad de material", { exact: true }).fill("185");
+  await page.getByLabel("Parte", { exact: true }).fill("Empuñadura");
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(row).toContainText("185 × Acero");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./#/sales");
+  await page.getByLabel("Organización", { exact: true }).selectOption("org-0");
+  await page
+    .getByLabel("Cantidad Pistola Puissance", { exact: true })
+    .fill("2");
+  await expect(page.locator(".order-summary .crafting-summary")).toContainText(
+    "Acero370",
+  );
+  const first = await page.locator(".product-card").nth(0).boundingBox();
+  const third = await page.locator(".product-card").nth(2).boundingBox();
+  expect(first!.y).toBe(third!.y);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+  await page.screenshot({ path: "work/crafting-mobile.png", fullPage: true });
 });

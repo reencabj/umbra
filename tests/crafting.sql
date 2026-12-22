@@ -1,0 +1,54 @@
+begin;
+create function pg_temp.craft_assert(ok boolean,message text) returns void language plpgsql as $$ begin if ok is distinct from true then raise exception 'CRAFT TEST FAILED: %',message;end if;end $$;
+insert into public.authorized_users(email,role) values('craft-admin@example.invalid','admin'),('craft-operator@example.invalid','operator');
+insert into auth.users(id,email) values('41111111-1111-4111-8111-111111111111','craft-admin@example.invalid'),('42222222-2222-4222-8222-222222222222','craft-operator@example.invalid');
+select set_config('request.jwt.claim.sub','41111111-1111-4111-8111-111111111111',true);
+set local role authenticated;
+insert into public.organizations(id,name,code) values('43333333-3333-4333-8333-333333333333','CRAFT TEST','__CRAFT_TEST__');
+select pg_temp.craft_assert((select count(*)=13 from public.products where material_quantity>0 and part_quantity=1),'13 weapon recipes');
+select pg_temp.craft_assert((select count(*)=9 from public.products p join public.prices pr on pr.product_id=p.id join public.categories c on c.id=p.category_id where c.name='Cargadores' and pr.white=500 and pr.black=500 and p.material_quantity=0),'nine magazines at 500 without invented recipes');
+select pg_temp.craft_assert((select material_name='Hierro' and material_quantity=20 and part_name='Cañón' from public.products where name='Pistola .50'),'old .50 is Impulse, not MK26');
+select pg_temp.craft_assert((select material_name='Cobre' and material_quantity=22 and part_name='Cuerpo' from public.products where name='MK26'),'MK26 is a distinct weapon');
+do $$ declare p uuid; mk uuid; oid uuid; newer uuid; o public.orders; payload jsonb; blocked boolean:=false; begin
+ select id into p from public.products where name='Pistola Puissance';
+ select id into mk from public.products where name='MK26';
+ payload:=jsonb_build_object('crafting_version',1,'request_key',gen_random_uuid(),'organization_id','43333333-3333-4333-8333-333333333333','payment','white','status','confirmed','items',jsonb_build_array(jsonb_build_object('product_id',p,'quantity',3,'material_quantity',0,'part_quantity',0)));
+ begin perform public.save_order(payload-'crafting_version');exception when others then blocked:=sqlerrm like 'Actualizá la página%';end;
+ perform pg_temp.craft_assert(blocked,'cached old clients must refresh before accepting new requirements');
+ blocked:=false;
+ oid:=public.save_order(payload);
+ perform pg_temp.craft_assert((select total=21000 and washing=0 from public.orders where id=oid),'new base price is 7000');
+ perform pg_temp.craft_assert((select material_name='Cobre' and material_quantity*quantity=60 and part_name='Cuerpo' and part_quantity*quantity=3 from public.order_items where order_id=oid),'server owns recipe snapshots, ignores forged requirements');
+ perform public.save_product((select to_jsonb(pr)||jsonb_build_object('white',9999,'black',9999,'material_quantity',100) from public.products pr where id=p));
+ select * into o from public.orders where id=oid;
+ perform public.save_order(payload||jsonb_build_object('id',oid,'version',o.version,'items',jsonb_build_array(jsonb_build_object('product_id',p,'quantity',2))));
+ perform pg_temp.craft_assert((select total=14000 from public.orders where id=oid),'edit retains historical cash price');
+ perform pg_temp.craft_assert((select material_quantity=20 and quantity=2 and part_quantity=1 from public.order_items where order_id=oid),'edit retains original per-unit materials and parts');
+ -- Legacy product clients omit recipe fields: their edits must preserve existing recipes.
+ perform public.save_product((select to_jsonb(pr)-'material_name'-'material_quantity'-'part_name'-'part_quantity'||jsonb_build_object('white',9999,'black',9999) from public.products pr where id=p));
+ perform pg_temp.craft_assert((select material_quantity=100 from public.products where id=p),'old clients cannot silently clear recipes');
+ newer:=public.save_order(payload||jsonb_build_object('request_key',gen_random_uuid(),'items',jsonb_build_array(jsonb_build_object('product_id',p,'quantity',1))));
+ perform pg_temp.craft_assert((select material_quantity=100 from public.order_items where order_id=newer),'new sales use current recipe');
+ begin perform public.save_order(payload||jsonb_build_object('request_key',gen_random_uuid(),'items',jsonb_build_array(jsonb_build_object('product_id',mk,'quantity',3))));exception when others then blocked:=sqlerrm like 'Cupo excedido%';end;
+ perform pg_temp.craft_assert(blocked,'new weapons share old pistol weekly quota');
+ select * into o from public.orders where id=oid; perform public.cancel_order(oid,o.version);
+ select * into o from public.orders where id=newer; perform public.cancel_order(newer,o.version);
+ newer:=public.save_order(payload||jsonb_build_object('request_key',gen_random_uuid(),'payment','black','items',jsonb_build_array(jsonb_build_object('product_id',mk,'quantity',2))));
+ perform pg_temp.craft_assert((select subtotal=14400 and washing=7200 and total=21600 from public.orders where id=newer),'black washing is applied once to cash');
+ perform pg_temp.craft_assert((select material_quantity*quantity=44 and part_quantity*quantity=2 from public.order_items where order_id=newer),'washing does not multiply physical requirements');
+ blocked:=false;
+ begin perform public.save_product((select to_jsonb(pr)||jsonb_build_object('white',7200,'black',7200,'material_quantity',-1) from public.products pr where id=mk));exception when check_violation then blocked:=true;end;
+ perform pg_temp.craft_assert(blocked,'invalid recipes blocked in database');
+end $$;
+-- Historical imports keep the original old names and prices, without invented materials.
+select public.import_history();
+select pg_temp.craft_assert((select sum(total)=1134000 from public.orders where historical),'historical 1134000 unchanged');
+select pg_temp.craft_assert(not exists(select 1 from public.order_items i join public.orders o on o.id=i.order_id where o.historical and (i.material_quantity<>0 or i.part_quantity<>0)),'no retroactive requirements for old sales');
+select set_config('request.jwt.claim.sub','42222222-2222-4222-8222-222222222222',true);
+do $$ declare blocked boolean:=false; begin
+ begin perform public.save_product(jsonb_build_object('name','BLOCKED','category_id',(select id from public.categories limit 1),'white',1,'black',1,'material_name','Cobre','material_quantity',1));exception when insufficient_privilege then blocked:=true;end;
+ perform pg_temp.craft_assert(blocked,'operator cannot change recipes');
+ perform pg_temp.craft_assert((select count(*)=25 from public.products),'operator can read catalog and recipes');
+end $$;
+select 'ALL CRAFTING ASSERTIONS PASSED' result;
+rollback;

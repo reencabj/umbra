@@ -21,8 +21,8 @@ try {
   const products = await db.query(
     "select count(*)::int n from public.products",
   );
-  if (products.rows[0].n !== 7)
-    throw Error("Migration did not seed seven products");
+  if (products.rows[0].n !== 25)
+    throw Error("Migration did not seed 25 distinct products");
   const result = await db.exec(await readFile("tests/invariants.sql", "utf8"));
   if (
     !result.some((x) =>
@@ -39,6 +39,23 @@ try {
   );
   console.log(
     "PASS: schema, prices, shared quotas, accumulated quotas, stock, edits, cancellation, history, RLS, idempotency and weekly reset.",
+  );
+  const crafting = await db.exec(await readFile("tests/crafting.sql", "utf8"));
+  if (
+    !crafting.some((x) =>
+      x.rows?.some((r) => r.result === "ALL CRAFTING ASSERTIONS PASSED"),
+    )
+  )
+    throw Error("Crafting assertions did not complete");
+  const catalogFile = files.find((f) => f.endsWith("_crafting_catalog.sql"));
+  await db.exec(await readFile("supabase/migrations/" + catalogFile, "utf8"));
+  if (
+    (await db.query("select count(*)::int n from public.products")).rows[0]
+      .n !== 25
+  )
+    throw Error("Catalog seed duplicated products");
+  console.log(
+    "PASS: crafting snapshots, exact quantities, permissions, legacy compatibility and catalog idempotency.",
   );
 } finally {
   await db.close();

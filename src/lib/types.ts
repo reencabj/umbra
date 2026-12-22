@@ -25,7 +25,13 @@ export interface Category {
   weekly_limit: number | null;
   active: boolean;
 }
-export interface Product {
+export interface Recipe {
+  material_name: string;
+  material_quantity: number;
+  part_name: string;
+  part_quantity: number;
+}
+export interface Product extends Recipe {
   id: string;
   name: string;
   description: string;
@@ -95,7 +101,7 @@ export interface Order {
   version: number;
   created_at: string;
 }
-export interface OrderItem {
+export interface OrderItem extends Recipe {
   id: string;
   order_id: string;
   product_id: string;

@@ -16,6 +16,7 @@ import type { Order } from "../lib/types";
 import { useApp } from "../state";
 import Logo from "./Logo";
 import { productPhotos } from "../lib/photos";
+import { catalogPhoto } from "../lib/catalog-photos";
 export const errorMessage = (e: unknown) =>
   e instanceof Error
     ? e.message
@@ -172,6 +173,7 @@ export function Badge({ status }: { status: Order["status"] }) {
 }
 export function Photo({ path, name }: { path: string | null; name: string }) {
   const { session } = useApp();
+  const catalog = catalogPhoto(path);
   const key = `${session?.user.id || ""}:${path || ""}`;
   const [photo, setPhoto] = useState(() => ({
     key,
@@ -180,7 +182,7 @@ export function Photo({ path, name }: { path: string | null; name: string }) {
   useEffect(() => {
     let alive = true;
     setPhoto({ key, url: path ? productPhotos.peek(path) : "" });
-    if (path && session)
+    if (path && session && !catalog)
       void productPhotos
         .get(path)
         .then((url) => {
@@ -194,6 +196,22 @@ export function Photo({ path, name }: { path: string | null; name: string }) {
     };
   }, [key]);
   const url = photo.key === key ? photo.url : "";
+  if (catalog)
+    return (
+      <svg
+        className="product-photo catalog-photo"
+        viewBox={catalog.viewBox}
+        preserveAspectRatio="xMidYMid slice"
+        role="img"
+        aria-label={name}
+      >
+        <image
+          href={catalog.src}
+          width={catalog.width}
+          height={catalog.height}
+        />
+      </svg>
+    );
   return url ? (
     <img
       className="product-photo"

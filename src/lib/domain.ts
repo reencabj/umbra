@@ -1,4 +1,5 @@
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { craftingTotals, recipeText, requirementText } from "./crafting";
 import type {
   Order,
   OrderItem,
@@ -85,16 +86,25 @@ export function ticket(
         ? "PENDIENTE — SIN FACTURAR"
         : "",
     "",
-    ...items.map((i) =>
-      compact
-        ? `${i.quantity} ${i.product_name} — ${money(i.quantity * i.unit_price)}`
-        : `${i.quantity} × ${i.product_name} · ${money(i.unit_price)} = ${money(i.quantity * i.unit_price)}`,
+    ...items.map(
+      (i) =>
+        (compact
+          ? `${i.quantity} ${i.product_name} — ${money(i.quantity * i.unit_price)}`
+          : `${i.quantity} × ${i.product_name} · ${money(i.unit_price)} = ${money(i.quantity * i.unit_price)}`) +
+        (!compact && recipeText(i, i.quantity)
+          ? `\n  ${recipeText(i, i.quantity)}`
+          : ""),
     ),
     "",
     o.payment === "black"
       ? `SUBTOTAL NEGRO: ${money(o.subtotal)}\nLAVADO (${o.washing_bps / 100}%): ${money(o.washing)}`
       : "PAGO: BLANCO",
     `TOTAL: ${money(o.total)}`,
+    craftingTotals(items).length
+      ? `\nMATERIALES Y PARTES:\n${craftingTotals(items)
+          .map((r) => `${r.quantity.toLocaleString("es-AR")} × ${r.name}`)
+          .join("\n")}`
+      : "",
     s.ticket_footer,
   ]
     .filter((x, i) => x || i > 2)
@@ -138,6 +148,12 @@ export function report(
         .filter((i) => i.order_id === o.id)
         .map((i) => `${i.quantity} ${i.product_name}`)
         .join(s.report_compact ? ", " : "\n"),
+      craftingTotals(items.filter((i) => i.order_id === o.id)).length
+        ? "Materiales y partes: " +
+          requirementText(
+            craftingTotals(items.filter((i) => i.order_id === o.id)),
+          )
+        : "",
       "",
     ]),
     noReply.length ? "SIN RESPUESTA:\n" + noReply.join(", ") + "." : "",
@@ -145,6 +161,15 @@ export function report(
     `SUBTOTAL NEGRO: ${money(black)}`,
     `LAVADO: ${money(washing)}`,
     `TOTAL DEL DÍA: ${money(white + black + washing)}`,
+    craftingTotals(items.filter((i) => billed.some((o) => o.id === i.order_id)))
+      .length
+      ? "MATERIALES Y PARTES DEL DÍA: " +
+        requirementText(
+          craftingTotals(
+            items.filter((i) => billed.some((o) => o.id === i.order_id)),
+          ),
+        )
+      : "",
     "Pendientes y anuladas no se suman a la facturación.",
   ]
     .filter(Boolean)

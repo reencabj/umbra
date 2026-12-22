@@ -6,6 +6,8 @@ import type { Product } from "../lib/types";
 import { db, rpc } from "../lib/supabase";
 import { money } from "../lib/domain";
 import { optimizePhoto } from "../lib/export";
+import { recipeOf, recipeText } from "../lib/crafting";
+import { catalogPhoto } from "../lib/catalog-photos";
 import {
   PageTitle,
   SearchBox,
@@ -63,6 +65,7 @@ export default function Products() {
                 <th>Categoría</th>
                 <th>Precio blanco</th>
                 <th>Precio negro</th>
+                <th>Crafteo por unidad</th>
                 <th>Estado</th>
                 {admin && <th>Acciones</th>}
               </tr>
@@ -103,6 +106,7 @@ export default function Products() {
                           0,
                       )}
                     </td>
+                    <td className="recipe-cell">{recipeText(p) || "—"}</td>
                     <td>
                       <span
                         className={
@@ -165,6 +169,7 @@ function ProductEditor({
   );
   const [white, setWhite] = useState(price?.white || 0);
   const [black, setBlack] = useState(price?.black || 0);
+  const [recipe, setRecipe] = useState(recipeOf(p || undefined));
   const [active, setActive] = useState(p?.active ?? true);
   const [archived, setArchived] = useState(p?.archived ?? false);
   const [photo, setPhoto] = useState<Blob | null>(null);
@@ -207,13 +212,14 @@ function ProductEditor({
           category_id: category,
           white,
           black,
+          ...recipe,
           image_path: path,
           low_stock: p?.low_stock ?? 5,
           active: active && !archived,
           archived,
         },
       });
-      if (p?.image_path && path !== p.image_path)
+      if (p?.image_path && path !== p.image_path && !catalogPhoto(p.image_path))
         await db.storage.from("product-photos").remove([p.image_path]);
       toast.success("Producto guardado");
       await onSaved();
@@ -283,6 +289,77 @@ function ProductEditor({
             />
           </Field>
         </div>
+        <fieldset className="recipe-editor">
+          <legend>Crafteo por unidad</legend>
+          <div className="form-grid">
+            <Field label="Material">
+              <input
+                value={recipe.material_name}
+                maxLength={80}
+                placeholder="Ej. Cobre"
+                onChange={(e) =>
+                  setRecipe({
+                    ...recipe,
+                    material_name: e.target.value,
+                    material_quantity: e.target.value
+                      ? recipe.material_quantity || 1
+                      : 0,
+                  })
+                }
+              />
+            </Field>
+            <Field label="Cantidad de material">
+              <input
+                type="number"
+                min={recipe.material_name.trim() ? 1 : 0}
+                max={1000000}
+                step={1}
+                required
+                disabled={!recipe.material_name}
+                value={recipe.material_quantity}
+                onChange={(e) =>
+                  setRecipe({
+                    ...recipe,
+                    material_quantity: Number(e.target.value),
+                  })
+                }
+              />
+            </Field>
+            <Field label="Parte">
+              <input
+                value={recipe.part_name}
+                maxLength={80}
+                placeholder="Ej. Cuerpo"
+                onChange={(e) =>
+                  setRecipe({
+                    ...recipe,
+                    part_name: e.target.value,
+                    part_quantity: e.target.value
+                      ? recipe.part_quantity || 1
+                      : 0,
+                  })
+                }
+              />
+            </Field>
+            <Field label="Cantidad de partes">
+              <input
+                type="number"
+                min={recipe.part_name.trim() ? 1 : 0}
+                max={1000000}
+                step={1}
+                required
+                disabled={!recipe.part_name}
+                value={recipe.part_quantity}
+                onChange={(e) =>
+                  setRecipe({
+                    ...recipe,
+                    part_quantity: Number(e.target.value),
+                  })
+                }
+              />
+            </Field>
+          </div>
+        </fieldset>
         <div className="photo-editor">
           {preview ? (
             <img src={preview} alt="Vista previa" />

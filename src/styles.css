@@ -2767,6 +2767,17 @@ nav a.active {
   padding: 34px 36px 26px;
   background: transparent;
 }
+
+.catalog-photo { overflow: hidden; display: block; }
+.recipe-note { display: block; font-size: 9px; line-height: 1.45; color: #a5a5a5; margin: 4px 0 7px; overflow-wrap: anywhere; }
+.crafting-summary { padding: 14px 0; border-top: 1px solid #303030; margin: 12px 0; text-align: left; }
+.crafting-summary h3 { font-size: 12px; font-weight: 600; margin: 0 0 10px; color: #e5e5e5; }
+.crafting-summary > div { display: flex; justify-content: space-between; gap: 16px; font-size: 11px; line-height: 1.8; color: #bdbdbd; }
+.crafting-summary b { color: #f3f3f3; font-variant-numeric: tabular-nums; }
+.recipe-editor { margin: 0; padding: 14px; border: 1px solid #303030; border-radius: 8px; }
+.recipe-editor legend { padding: 0 6px; font-size: 12px; }
+.recipe-cell { max-width: 230px; font-size: 11px; white-space: normal; line-height: 1.6; }
+.report-layout > .form-stack > .crafting-summary { border: 1px solid #303030; border-radius: 8px; padding: 18px; margin: 0; background: #141414; }
 .auth-header {
   display: flex;
   flex-direction: column;

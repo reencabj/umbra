@@ -17,6 +17,8 @@ import { money, totals, weekWindow, TZ } from "../lib/domain";
 import { fromZonedTime } from "date-fns-tz";
 import { rpc } from "../lib/supabase";
 import { fitCart, quantityLimit } from "../lib/cart";
+import { recipeOf, recipeText } from "../lib/crafting";
+import { CraftingSummary } from "../components/CraftingSummary";
 import {
   PageTitle,
   SearchBox,
@@ -95,6 +97,15 @@ export default function Sales() {
       ? old.unit_price
       : (data.prices.find((p) => p.product_id === id)?.[payment] ?? 0);
   };
+  const getRecipe = (id: string) =>
+    recipeOf(
+      originalItems.find((i) => i.product_id === id) ||
+        products.find((p) => p.id === id),
+    );
+  const craftingLines = cart.map((c) => ({
+    ...getRecipe(c.product_id),
+    quantity: c.quantity,
+  }));
   let amount = { subtotal: 0, washing: 0, total: 0 };
   let amountError = "";
   try {
@@ -235,6 +246,7 @@ export default function Sales() {
           id: edit?.id,
           version: edit?.version,
           request_key: requestKey,
+          crafting_version: 1,
           organization_id: org,
           payment,
           status,
@@ -379,6 +391,14 @@ export default function Sales() {
                     </div>
                     <div className="product-content">
                       <h3 title={p.name}>{p.name}</h3>
+                      {recipeText(getRecipe(p.id)) && (
+                        <small
+                          className="recipe-note"
+                          title={recipeText(getRecipe(p.id))}
+                        >
+                          {recipeText(getRecipe(p.id))}
+                        </small>
+                      )}
                       <div className="product-bottom">
                         <div className="unit-price">
                           <strong>{money(getPrice(p.id))}</strong>
@@ -471,6 +491,7 @@ export default function Sales() {
               <strong>{money(amount.total)}</strong>
             </div>
           </div>
+          <CraftingSummary lines={craftingLines} />
           <label className="field">
             <span>Estado del pedido</span>
             <select
@@ -532,6 +553,7 @@ export default function Sales() {
                   : "Pedido confirmado"}
             </p>
             <strong>{money(amount.total)}</strong>
+            <CraftingSummary lines={craftingLines} />
             <p>Se comprobará nuevamente el cupo semanal de la organización.</p>
           </div>
           <div className="modal-actions">

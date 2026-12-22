@@ -1,0 +1,431 @@
+{
+  "products": [
+    {
+      "id": "craft-0",
+      "name": "B2001",
+      "category_id": "cat-0",
+      "image_path": "catalog:2:0:0",
+      "material_name": "Metal Chatarra",
+      "material_quantity": 200,
+      "part_name": "Empuñadura",
+      "part_quantity": 1,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-1",
+      "name": "BNG Reserve",
+      "category_id": "cat-0",
+      "image_path": "catalog:1:4:0",
+      "material_name": "Lingote de plata",
+      "material_quantity": 10,
+      "part_name": "Cañón",
+      "part_quantity": 1,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "p-2",
+      "name": "Balas",
+      "category_id": "cat-2",
+      "image_path": null,
+      "material_name": "",
+      "material_quantity": 0,
+      "part_name": "",
+      "part_quantity": 0,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "p-4",
+      "name": "Cargador .50",
+      "category_id": "cat-1",
+      "image_path": "catalog:1:2:1",
+      "material_name": "",
+      "material_quantity": 0,
+      "part_name": "",
+      "part_quantity": 0,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "p-3",
+      "name": "Cargador Puissance",
+      "category_id": "cat-1",
+      "image_path": "catalog:1:0:1",
+      "material_name": "",
+      "material_quantity": 0,
+      "part_name": "",
+      "part_quantity": 0,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-5",
+      "name": "Cargador de B2001",
+      "category_id": "cat-1",
+      "image_path": "catalog:2:0:1",
+      "material_name": "",
+      "material_quantity": 0,
+      "part_name": "",
+      "part_quantity": 0,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-6",
+      "name": "Cargador de BNG Reserve",
+      "category_id": "cat-1",
+      "image_path": "catalog:1:4:1",
+      "material_name": "",
+      "material_quantity": 0,
+      "part_name": "",
+      "part_quantity": 0,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-7",
+      "name": "Cargador de D&P 9",
+      "category_id": "cat-1",
+      "image_path": "catalog:2:1:1",
+      "material_name": "",
+      "material_quantity": 0,
+      "part_name": "",
+      "part_quantity": 0,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-8",
+      "name": "Cargador de MK26",
+      "category_id": "cat-1",
+      "image_path": "catalog:1:1:1",
+      "material_name": "",
+      "material_quantity": 0,
+      "part_name": "",
+      "part_quantity": 0,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-9",
+      "name": "Cargador de Pistola de cerámica",
+      "category_id": "cat-1",
+      "image_path": "catalog:2:2:1",
+      "material_name": "",
+      "material_quantity": 0,
+      "part_name": "",
+      "part_quantity": 0,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-10",
+      "name": "Cargador de SF 92",
+      "category_id": "cat-1",
+      "image_path": "catalog:2:3:1",
+      "material_name": "",
+      "material_quantity": 0,
+      "part_name": "",
+      "part_quantity": 0,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-11",
+      "name": "Cargador de Vazky VP",
+      "category_id": "cat-1",
+      "image_path": "catalog:1:3:1",
+      "material_name": "",
+      "material_quantity": 0,
+      "part_name": "",
+      "part_quantity": 0,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "p-5",
+      "name": "Chaleco",
+      "category_id": "cat-3",
+      "image_path": null,
+      "material_name": "",
+      "material_quantity": 0,
+      "part_name": "",
+      "part_quantity": 0,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-13",
+      "name": "D&P 9",
+      "category_id": "cat-0",
+      "image_path": "catalog:2:1:0",
+      "material_name": "Lingote de oro",
+      "material_quantity": 5,
+      "part_name": "Empuñadura",
+      "part_quantity": 1,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-14",
+      "name": "MK26",
+      "category_id": "cat-0",
+      "image_path": "catalog:1:1:0",
+      "material_name": "Cobre",
+      "material_quantity": 22,
+      "part_name": "Cuerpo",
+      "part_quantity": 1,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "p-1",
+      "name": "Pistola .50",
+      "category_id": "cat-0",
+      "image_path": "catalog:1:2:0",
+      "material_name": "Hierro",
+      "material_quantity": 20,
+      "part_name": "Cañón",
+      "part_quantity": 1,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "p-0",
+      "name": "Pistola Puissance",
+      "category_id": "cat-0",
+      "image_path": "catalog:1:0:0",
+      "material_name": "Cobre",
+      "material_quantity": 20,
+      "part_name": "Cuerpo",
+      "part_quantity": 1,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-17",
+      "name": "Pistola de cerámica",
+      "category_id": "cat-0",
+      "image_path": "catalog:2:2:0",
+      "material_name": "Hierro",
+      "material_quantity": 20,
+      "part_name": "Empuñadura",
+      "part_quantity": 1,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "p-6",
+      "name": "Placa azul",
+      "category_id": "cat-4",
+      "image_path": null,
+      "material_name": "",
+      "material_quantity": 0,
+      "part_name": "",
+      "part_quantity": 0,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-19",
+      "name": "Revólver de doble acción",
+      "category_id": "cat-0",
+      "image_path": "catalog:3:0:0",
+      "material_name": "Lingote de oro",
+      "material_quantity": 7,
+      "part_name": "Cuerpo",
+      "part_quantity": 1,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-20",
+      "name": "SF 92",
+      "category_id": "cat-0",
+      "image_path": "catalog:2:3:0",
+      "material_name": "Metal Chatarra",
+      "material_quantity": 185,
+      "part_name": "Cañón",
+      "part_quantity": 1,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-21",
+      "name": "SM202",
+      "category_id": "cat-0",
+      "image_path": "catalog:2:4:0",
+      "material_name": "Metal Chatarra",
+      "material_quantity": 250,
+      "part_name": "Cuerpo",
+      "part_quantity": 1,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-22",
+      "name": "SM500",
+      "category_id": "cat-0",
+      "image_path": "catalog:2:4:1",
+      "material_name": "Acero",
+      "material_quantity": 185,
+      "part_name": "Empuñadura",
+      "part_quantity": 1,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-23",
+      "name": "Seafarer 1853",
+      "category_id": "cat-0",
+      "image_path": "catalog:3:0:1",
+      "material_name": "Goma",
+      "material_quantity": 250,
+      "part_name": "Cañón",
+      "part_quantity": 1,
+      "active": true,
+      "archived": false
+    },
+    {
+      "id": "craft-24",
+      "name": "Vazky VP",
+      "category_id": "cat-0",
+      "image_path": "catalog:1:3:0",
+      "material_name": "Lingote de plata",
+      "material_quantity": 9,
+      "part_name": "Cañón",
+      "part_quantity": 1,
+      "active": true,
+      "archived": false
+    }
+  ],
+  "prices": [
+    {
+      "product_id": "craft-0",
+      "white": 7000,
+      "black": 7000
+    },
+    {
+      "product_id": "craft-1",
+      "white": 6600,
+      "black": 6600
+    },
+    {
+      "product_id": "p-2",
+      "white": 60,
+      "black": 84
+    },
+    {
+      "product_id": "p-4",
+      "white": 500,
+      "black": 500
+    },
+    {
+      "product_id": "p-3",
+      "white": 500,
+      "black": 500
+    },
+    {
+      "product_id": "craft-5",
+      "white": 500,
+      "black": 500
+    },
+    {
+      "product_id": "craft-6",
+      "white": 500,
+      "black": 500
+    },
+    {
+      "product_id": "craft-7",
+      "white": 500,
+      "black": 500
+    },
+    {
+      "product_id": "craft-8",
+      "white": 500,
+      "black": 500
+    },
+    {
+      "product_id": "craft-9",
+      "white": 500,
+      "black": 500
+    },
+    {
+      "product_id": "craft-10",
+      "white": 500,
+      "black": 500
+    },
+    {
+      "product_id": "craft-11",
+      "white": 500,
+      "black": 500
+    },
+    {
+      "product_id": "p-5",
+      "white": 300,
+      "black": 420
+    },
+    {
+      "product_id": "craft-13",
+      "white": 6800,
+      "black": 6800
+    },
+    {
+      "product_id": "craft-14",
+      "white": 7200,
+      "black": 7200
+    },
+    {
+      "product_id": "p-1",
+      "white": 7300,
+      "black": 7300
+    },
+    {
+      "product_id": "p-0",
+      "white": 7000,
+      "black": 7000
+    },
+    {
+      "product_id": "craft-17",
+      "white": 7200,
+      "black": 7200
+    },
+    {
+      "product_id": "p-6",
+      "white": 2000,
+      "black": 2800
+    },
+    {
+      "product_id": "craft-19",
+      "white": 7500,
+      "black": 7500
+    },
+    {
+      "product_id": "craft-20",
+      "white": 7000,
+      "black": 7000
+    },
+    {
+      "product_id": "craft-21",
+      "white": 7000,
+      "black": 7000
+    },
+    {
+      "product_id": "craft-22",
+      "white": 7300,
+      "black": 7300
+    },
+    {
+      "product_id": "craft-23",
+      "white": 7500,
+      "black": 7500
+    },
+    {
+      "product_id": "craft-24",
+      "white": 6500,
+      "black": 6500
+    }
+  ]
+}

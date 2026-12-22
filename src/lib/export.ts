@@ -1,5 +1,6 @@
 import type { Order, OrderItem } from "./types";
 import { statusLabel } from "./types";
+import { craftingTotals, requirementText } from "./crafting";
 export function download(data: Blob, name: string) {
   const url = URL.createObjectURL(data);
   const a = document.createElement("a");
@@ -21,6 +22,7 @@ export function csv(orders: Order[], items: OrderItem[], name: string) {
       "Lavado",
       "Total",
       "Productos",
+      "Materiales y partes",
     ],
     ...orders.map((o) => [
       o.number,
@@ -36,6 +38,7 @@ export function csv(orders: Order[], items: OrderItem[], name: string) {
         .filter((i) => i.order_id === o.id)
         .map((i) => `${i.quantity} ${i.product_name}`)
         .join(", "),
+      requirementText(craftingTotals(items.filter((i) => i.order_id === o.id))),
     ]),
   ];
   const safe = (v: unknown) => {
@@ -83,6 +86,10 @@ export async function excel(orders: Order[], items: OrderItem[], name: string) {
     "Cantidad",
     "Precio unitario",
     "Subtotal",
+    "Material",
+    "Cantidad de material",
+    "Parte",
+    "Cantidad de partes",
   ]);
   items
     .filter((i) => orders.some((o) => o.id === i.order_id))
@@ -93,9 +100,25 @@ export async function excel(orders: Order[], items: OrderItem[], name: string) {
         i.quantity,
         i.unit_price,
         i.quantity * i.unit_price,
+        i.material_name || "",
+        (i.material_quantity || 0) * i.quantity,
+        i.part_name || "",
+        (i.part_quantity || 0) * i.quantity,
       ]),
     );
   detail.columns.forEach((c) => (c.width = 24));
+  const resources = book.addWorksheet("Materiales y partes");
+  resources.addRow(["Pedido", "Tipo", "Recurso", "Cantidad"]);
+  for (const o of orders)
+    for (const r of craftingTotals(items.filter((i) => i.order_id === o.id)))
+      resources.addRow([
+        o.number,
+        r.kind === "material" ? "Material" : "Parte",
+        r.name,
+        r.quantity,
+      ]);
+  resources.getRow(1).font = { bold: true };
+  resources.columns.forEach((c) => (c.width = 24));
   const bytes = await book.xlsx.writeBuffer();
   download(
     new Blob([bytes as BlobPart], {

@@ -4,6 +4,7 @@ dist/
 .env.*
 !.env.example
 .supabase/
+supabase/.temp/
 test-results/
 *.log
 *.tsbuildinfo

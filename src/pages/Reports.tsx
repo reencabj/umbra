@@ -11,6 +11,7 @@ import { useApp } from "../state";
 import { today, money, report } from "../lib/domain";
 import { csv, excel } from "../lib/export";
 import { PageTitle, copy, errorMessage } from "../components/ui";
+import { CraftingSummary } from "../components/CraftingSummary";
 export default function Reports() {
   const { data: d } = useApp();
   const data = d!;
@@ -125,6 +126,7 @@ export default function Reports() {
           <pre className="report-preview">{r.text}</pre>
         </section>
         <div className="form-stack">
+          <CraftingSummary lines={items} />
           <section className="panel">
             <div className="panel-heading">
               <h2>Exportar datos</h2>

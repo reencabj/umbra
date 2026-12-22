@@ -10,6 +10,7 @@ import type { Session } from "@supabase/supabase-js";
 import type { Data, Profile } from "./lib/types";
 import { configured, db, rows } from "./lib/supabase";
 import { productPhotos } from "./lib/photos";
+import { catalogPhoto } from "./lib/catalog-photos";
 interface State {
   session: Session | null;
   profile: Profile | null;
@@ -87,7 +88,13 @@ export function Provider({ children }: { children: ReactNode }) {
       void productPhotos
         .prefetch(
           (mapped.products as Data["products"])
-            .filter((p) => p.active && !p.archived && p.image_path)
+            .filter(
+              (p) =>
+                p.active &&
+                !p.archived &&
+                p.image_path &&
+                !catalogPhoto(p.image_path),
+            )
             .map((p) => p.image_path!),
         )
         .catch(() => undefined);
