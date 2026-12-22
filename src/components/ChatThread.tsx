@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Send, RefreshCw } from "lucide-react";
 import { formatInTimeZone } from "date-fns-tz";
 import { db, rpc } from "../lib/supabase";
@@ -46,6 +46,7 @@ export default function ChatThread({
   readCallback.current = onRead;
   useEffect(() => {
     let alive = true;
+    let initialLoad = true;
     setMessages([]);
     messagesRef.current = [];
     setOrders({});
@@ -96,6 +97,10 @@ export default function ChatThread({
             })
           : [];
         if (!alive || sequence !== requestSequence.current) return;
+        if (initialLoad) {
+          follow.current = true;
+          initialLoad = false;
+        }
         setOrders(Object.fromEntries(summary.map((o) => [o.id, o])));
         if (latest.length < 100) reachedStart.current = true;
         setMore(latest.length === 100 && !reachedStart.current);
@@ -145,10 +150,10 @@ export default function ChatThread({
       void db.removeChannel(channel);
     };
   }, [organizationId, session?.user.id]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (follow.current && viewport.current)
       viewport.current.scrollTop = viewport.current.scrollHeight;
-  }, [messages]);
+  }, [messages, orders]);
   useEffect(() => {
     const observer = new ResizeObserver(() => {
       if (follow.current && viewport.current)
