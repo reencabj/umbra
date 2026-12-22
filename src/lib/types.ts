@@ -6,6 +6,7 @@ export interface Profile {
   role: "admin" | "operator" | "client";
   enabled: boolean;
   pseudonym: string | null;
+  alert_sound_enabled?: boolean;
 }
 export interface Settings {
   id: number;
@@ -193,6 +194,7 @@ export interface ChatMessage {
   order_id?: string | null;
   activity_at?: string;
   activity_by?: string | null;
+  broadcast_id?: string | null;
 }
 export type ChatOrderSummary = Pick<
   Order,

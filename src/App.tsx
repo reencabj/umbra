@@ -37,6 +37,7 @@ import AuthLayout from "./components/AuthLayout";
 import PseudonymForm from "./components/PseudonymForm";
 import { ChatInboxProvider, useChatInbox } from "./lib/chat";
 import StaffChatDock from "./components/StaffChatDock";
+import StaffSoundControl from "./components/StaffSoundControl";
 const CustomerPortal = lazy(() => import("./pages/CustomerPortal"));
 const Chats = lazy(() => import("./pages/Chats"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -230,6 +231,7 @@ function Shell() {
           >
             <RefreshCw size={17} />
           </button>
+          <StaffSoundControl />
           <span className="avatar small-avatar">{initials}</span>
         </header>
         <main>

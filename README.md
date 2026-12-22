@@ -19,7 +19,7 @@ npm run check
 npm run test:e2e
 ```
 
-`npm run check` ejecuta 42 pruebas unitarias, las invariantes PostgreSQL en PGlite y la compilación TypeScript/Vite. `npm run test:e2e` comprueba el acceso privado, la navegación responsive, los comprobantes PNG, la reutilización de fotos, el catálogo compacto, el portal y el chat. El caso E2E completo se habilita solo con `E2E_LIVE=1` y una cuenta temporal expresamente autorizada, suministrada localmente en `work/qa-account.json`. No se guardan credenciales de prueba en GitHub.
+`npm run check` ejecuta 48 pruebas unitarias, las invariantes PostgreSQL en PGlite y la compilación TypeScript/Vite. `npm run test:e2e` comprueba el acceso privado, la navegación responsive, los comprobantes PNG, la reutilización de fotos, el catálogo compacto, el portal, el chat, las preferencias de sonido y los comunicados. El caso E2E completo se habilita solo con `E2E_LIVE=1` y una cuenta temporal expresamente autorizada, suministrada localmente en `work/qa-account.json`. No se guardan credenciales de prueba en GitHub.
 
 ## Portal de organizaciones
 
@@ -32,6 +32,10 @@ Las tarjetas permiten **Confirmar pedido** y **Marcar como entregado** directame
 Enviar crea un pedido pendiente y reserva el cupo; el equipo confirma, modifica o anula. Administradores y operadores responden desde **Chats**. Las notas internas y los datos de otras bandas quedan protegidos en la base, además de ocultarse en la interfaz. El portal requiere la Edge Function `portal-access` desplegada aparte del frontend. Ver [instalación y operación del portal](docs/PORTAL-CLIENTES.md).
 
 ## Base de datos y seguridad
+
+Cada trabajador activa o desactiva sus avisos desde el icono de altavoz de la cabecera. La preferencia se guarda para su cuenta y comienza desactivada. **Probar sonido** habilita el audio en el navegador; los mensajes de clientes y pedidos nuevos tienen tonos diferentes. La página debe permanecer abierta y el navegador permitir sonido. No se avisa por mensajes propios, actualizaciones de estado ni al volver a cargar conversaciones antiguas.
+
+**Chats → Enviar comunicado**, o el megáfono del flotante, permite seleccionar todas las organizaciones activas o algunas. Antes del envío se revisan los nombres y el mensaje. Cada banda recibe una copia privada con la etiqueta **Comunicado de UMBRA**. El servidor valida permisos y destinatarios y conserva el mismo envío ante un reintento.
 
 Las migraciones versionadas están en `supabase/migrations/`, en orden de aplicación. La base contiene organizaciones, contactos, categorías, productos, precios, excepciones, combos, pedidos, detalles, movimientos, configuración, usuarios autorizados y auditoría. No se exponen claves secretas ni de servicio al navegador.
 

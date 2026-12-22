@@ -6,6 +6,8 @@ let rawStaffReads: string[] = [];
 let fixtureMessages: any[] = [];
 let fixtureTables: Record<string, any[]> = {};
 let advancements: any[] = [];
+let broadcastCalls: any[] = [];
+let broadcastFailure = false;
 const org = "73333333-3333-4333-8333-333333333333";
 const other = "74444444-4444-4444-8444-444444444444";
 
@@ -15,6 +17,9 @@ test.beforeEach(async ({ page }, info) => {
   loginPayload = null;
   rawStaffReads = [];
   advancements = [];
+  broadcastCalls = [];
+  broadcastFailure = false;
+  const broadcasts = new Map<string, any>();
   const staff = info.title.includes("staff chat");
   const login = info.title.includes("organization login");
   const catalog = JSON.parse(
@@ -34,6 +39,7 @@ test.beforeEach(async ({ page }, info) => {
     enabled: true,
     role: staff ? "operator" : "client",
     pseudonym: staff ? "MOSCU" : null,
+    alert_sound_enabled: false,
   };
   const expires = Math.floor(Date.now() / 1000) + 3600;
   const token =
@@ -211,6 +217,42 @@ test.beforeEach(async ({ page }, info) => {
     }
     if (url.pathname.startsWith("/auth/")) return json(user);
     if (url.pathname === "/rest/v1/rpc/client_portal_data") return json(portal);
+    if (url.pathname === "/rest/v1/rpc/set_alert_sound") {
+      if (!staff) return json({ message: "No autorizado" }, 403);
+      profile.alert_sound_enabled = req.postDataJSON().p_enabled;
+      return json(profile.alert_sound_enabled);
+    }
+    if (url.pathname === "/rest/v1/rpc/broadcast_message") {
+      const p = req.postDataJSON();
+      broadcastCalls.push(p);
+      if (!staff) return json({ message: "No autorizado" }, 403);
+      const existing = broadcasts.get(p.p_request_key);
+      if (existing) return json(existing);
+      const id = "broadcast-" + broadcasts.size,
+        ids = [...new Set(p.p_orgs)] as string[];
+      for (const target of ids)
+        fixtureMessages.push({
+          id: id + "-" + target,
+          organization_id: target,
+          sender_id: user.id,
+          sender_name: "MOSCU",
+          sender_role: profile.role,
+          kind: "text",
+          broadcast_id: id,
+          body: p.p_body,
+          created_at: new Date().toISOString(),
+        });
+      const result = { id, recipient_count: ids.length };
+      broadcasts.set(p.p_request_key, result);
+      if (broadcastFailure) {
+        broadcastFailure = false;
+        return json(
+          { message: "Conexión interrumpida. Reintentá el envío." },
+          503,
+        );
+      }
+      return json(result);
+    }
     if (url.pathname === "/rest/v1/rpc/chat_inbox")
       return json(
         (staff ? tables.organizations : [tables.organizations[0]]).map(
@@ -805,4 +847,136 @@ test("staff chat quick action refreshes a conflicting order without retrying or 
   await expect(card.getByLabel("Estado del pedido: Confirmado")).toBeVisible();
   expect(advancements).toHaveLength(2);
   expect(advancements[1].p_version).toBe(2);
+});
+
+test("staff chat sound preference persists per worker and can be tested and disabled", async ({
+  page,
+}) => {
+  await page.goto("./#/products");
+  await page
+    .getByRole("button", { name: "Configurar avisos con sonido", exact: true })
+    .click();
+  let panel = page.getByRole("dialog", {
+    name: "Avisos con sonido",
+    exact: true,
+  });
+  const checkbox = () =>
+    panel.getByRole("checkbox", {
+      name: "Activar avisos con sonido",
+      exact: true,
+    });
+  await expect(checkbox()).not.toBeChecked();
+  await checkbox().check();
+  await expect(checkbox()).toBeEnabled();
+  await expect(checkbox()).toBeChecked();
+  await panel
+    .getByRole("button", { name: "Probar sonido", exact: true })
+    .click();
+  expect(fixtureTables.profiles[0].alert_sound_enabled).toBe(true);
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Configurar avisos con sonido", exact: true })
+    .click();
+  panel = page.getByRole("dialog", { name: "Avisos con sonido", exact: true });
+  await expect(checkbox()).toBeChecked();
+  await checkbox().uncheck();
+  await expect(checkbox()).toBeEnabled();
+  expect(fixtureTables.profiles[0].alert_sound_enabled).toBe(false);
+});
+
+test("staff chat broadcast reviews selected recipients and all active organizations before delivery", async ({
+  page,
+}) => {
+  fixtureTables.organizations.push({
+    id: "inactive",
+    name: "Banda inactiva",
+    code: "OFF",
+    active: false,
+  });
+  await page.goto("./#/chats");
+  await page
+    .getByRole("button", { name: "Enviar comunicado", exact: true })
+    .click();
+  const modal = page.getByRole("dialog", {
+    name: "Enviar comunicado",
+    exact: true,
+  });
+  await expect(modal).not.toContainText("Banda inactiva");
+  await expect(
+    modal.getByRole("button", { name: "Revisar comunicado", exact: true }),
+  ).toBeDisabled();
+  await modal.getByRole("checkbox", { name: "Families", exact: true }).check();
+  await modal
+    .getByLabel("Mensaje del comunicado", { exact: true })
+    .fill("Comunicado para Families");
+  await modal
+    .getByRole("button", { name: "Revisar comunicado", exact: true })
+    .click();
+  await expect(modal.getByLabel("Destinatarios del comunicado")).toContainText(
+    "Families",
+  );
+  await expect(
+    modal.getByLabel("Destinatarios del comunicado"),
+  ).not.toContainText("Requiem");
+  expect(broadcastCalls).toHaveLength(0);
+  await modal.getByRole("button", { name: "Volver", exact: true }).click();
+  await modal
+    .getByRole("button", { name: "Seleccionar todas", exact: true })
+    .click();
+  await modal
+    .getByRole("button", { name: "Revisar comunicado", exact: true })
+    .click();
+  await expect(modal.getByLabel("Destinatarios del comunicado")).toContainText(
+    "Requiem",
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: "work/comunicado-revision-celular.png" });
+  await modal
+    .getByRole("button", { name: "Enviar a 2 organizaciones", exact: true })
+    .click();
+  await expect(modal).toHaveCount(0);
+  expect(broadcastCalls).toHaveLength(1);
+  expect(new Set(broadcastCalls[0].p_orgs)).toEqual(new Set([org, other]));
+  expect(fixtureMessages.filter((m) => m.broadcast_id)).toHaveLength(2);
+});
+
+test("staff chat broadcast retry keeps its request key and never repeats private copies", async ({
+  page,
+}) => {
+  broadcastFailure = true;
+  await page.goto("./#/products");
+  await page
+    .getByRole("button", { name: "Abrir chats del equipo", exact: true })
+    .click();
+  await page
+    .getByRole("button", {
+      name: "Enviar comunicado a organizaciones",
+      exact: true,
+    })
+    .click();
+  const modal = page.getByRole("dialog", {
+    name: "Enviar comunicado",
+    exact: true,
+  });
+  await modal
+    .getByRole("button", { name: "Seleccionar todas", exact: true })
+    .click();
+  await modal
+    .getByLabel("Mensaje del comunicado", { exact: true })
+    .fill("<script>window.pwned=true</script>");
+  await modal
+    .getByRole("button", { name: "Revisar comunicado", exact: true })
+    .click();
+  expect(await page.evaluate(() => (window as any).pwned)).toBeUndefined();
+  await modal
+    .getByRole("button", { name: "Enviar a 2 organizaciones", exact: true })
+    .click();
+  await expect(modal.getByRole("alert")).toContainText("Conexión interrumpida");
+  await modal
+    .getByRole("button", { name: "Enviar a 2 organizaciones", exact: true })
+    .click();
+  await expect(modal).toHaveCount(0);
+  expect(broadcastCalls).toHaveLength(2);
+  expect(broadcastCalls[0].p_request_key).toBe(broadcastCalls[1].p_request_key);
+  expect(fixtureMessages.filter((m) => m.broadcast_id)).toHaveLength(2);
 });

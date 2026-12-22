@@ -317,6 +317,9 @@ export default function ChatThread({
                   {formatInTimeZone(m.created_at, TZ, "dd/MM · HH:mm")}
                 </time>
               </header>
+              {m.broadcast_id && (
+                <small className="broadcast-tag">Comunicado de UMBRA</small>
+              )}
               {m.kind === "order" && m.order_id ? (
                 <ChatOrderCard
                   orderId={m.order_id}

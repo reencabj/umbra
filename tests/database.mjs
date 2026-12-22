@@ -101,6 +101,18 @@ try {
   console.log(
     "PASS: staff-only quick confirmation/delivery, stale-version rejection, legal transitions, unchanged historical prices/recipes and no repeated quota or billing.",
   );
+  const staffMessages = await db.exec(
+    await readFile("tests/staff-audio-broadcasts.sql", "utf8"),
+  );
+  if (
+    !staffMessages.some((x) =>
+      x.rows?.some((r) => r.result === "ALL STAFF MESSAGING ASSERTIONS PASSED"),
+    )
+  )
+    throw Error("Staff messaging assertions did not complete");
+  console.log(
+    "PASS: personal sound preferences, staff-only broadcasts, recipient isolation, atomic delivery, retries and content integrity.",
+  );
 } catch (error) {
   console.error(
     "DATABASE VALIDATION FAILED:",

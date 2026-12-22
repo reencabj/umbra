@@ -39,10 +39,19 @@ Las contraseñas no se almacenan en las tablas del portal. Las políticas de la 
 
 ## Componentes de despliegue
 
+### Avisos y comunicados del equipo
+
+El altavoz de la cabecera permite a cada administrador u operador habilitar sus propios avisos. La preferencia se guarda en su perfil y no modifica la de otras personas. Comienza desactivada. Usar **Probar sonido** si el navegador necesita una interacción para habilitar audio en la sesión. La página debe permanecer abierta; no hay notificaciones push con la página cerrada. Una recarga no reproduce mensajes viejos. Se distinguen mensajes nuevos de clientes y pedidos nuevos; se omiten mensajes propios, comunicados salientes y cambios de estado. Se agrupan ráfagas y se evitan repeticiones entre pestañas del mismo navegador.
+
+Desde **Chats → Enviar comunicado** o el megáfono del flotante se eligen organizaciones activas, todas o algunas, y un texto de hasta 4000 caracteres. La revisión muestra los destinatarios y el contenido exactos antes de confirmar. Se admiten hasta 1000 organizaciones por envío. El comunicado se guarda en cada chat privado con una etiqueta; el cliente nunca ve la lista de destinatarios.
+
+La función `broadcast_message` exige pertenencia habilitada al equipo y valida todos los destinatarios dentro de una transacción. Un destino inactivo rechaza el envío completo. La clave de solicitud permite reintentar sin duplicar copias y rechaza reutilizarla con texto, remitente o destinatarios distintos. Los recibos del comunicado y la auditoría son accesibles únicamente al equipo. No se permite a clientes enviar comunicados ni cambiar las preferencias de sonido de trabajadores.
+
 - Migración `customer_portal`, que añade tablas, funciones y políticas sin reescribir pedidos ni precios.
 - Migraciones `customer_provisioning_intents` y `customer_provisioning_service`, para la creación atómica de cuentas mediante Auth Admin y sus permisos de servidor.
 - Migración `order_chat_events`, con tarjetas automáticas transaccionales y consulta protegida del estado actual del pedido.
 - Migración `quick_chat_order_status`, con confirmación y entrega protegidas para el equipo y control de versión.
+- Migración `staff_audio_and_broadcasts`, con preferencias personales de sonido, comunicados transaccionales, recibos privados y auditoría.
 - Edge Function `portal-access`, que verifica la identidad real y el permiso de administrador antes de provisionar cuentas.
 - Frontend publicado mediante el flujo habitual de GitHub Pages.
 - La publicación Realtime incluye únicamente la tabla nueva `conversation_messages`; sus permisos se aplican también a las suscripciones.

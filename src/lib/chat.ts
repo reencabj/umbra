@@ -11,6 +11,8 @@ import type { ReactNode } from "react";
 import { db, rpc } from "./supabase";
 import { useApp } from "../state";
 import type { ChatInbox } from "./types";
+import { useStaffSound, silentSound } from "./use-staff-sound";
+import type { StaffSoundState } from "./use-staff-sound";
 
 interface InboxState {
   inbox: ChatInbox[];
@@ -18,6 +20,7 @@ interface InboxState {
   loading: boolean;
   refresh: () => Promise<void>;
   unread: number;
+  sound: StaffSoundState;
 }
 const empty: InboxState = {
   inbox: [],
@@ -25,9 +28,11 @@ const empty: InboxState = {
   loading: false,
   refresh: async () => undefined,
   unread: 0,
+  sound: silentSound,
 };
 const Context = createContext<InboxState>(empty);
 function useInboxStore() {
+  const sound = useStaffSound();
   const { session, profile, data, clientData, reload } = useApp();
   const enabled = !!session && !!profile && !!(data || clientData);
   const [inbox, setInbox] = useState<ChatInbox[]>([]);
@@ -86,8 +91,10 @@ function useInboxStore() {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "conversation_messages" },
-        (payload) =>
-          void refresh("kind" in payload.new && payload.new.kind === "order"),
+        (payload) => {
+          sound.notify(payload);
+          void refresh("kind" in payload.new && payload.new.kind === "order");
+        },
       )
       .subscribe((status) => {
         if (status === "SUBSCRIBED") void refresh();
@@ -97,13 +104,14 @@ function useInboxStore() {
       document.removeEventListener("visibilitychange", visible);
       void db.removeChannel(channel);
     };
-  }, [refresh, userId, enabled]);
+  }, [refresh, userId, enabled, sound.notify]);
   return {
     inbox,
     error,
     loading,
     refresh,
     unread: inbox.reduce((sum, c) => sum + c.unread, 0),
+    sound,
   };
 }
 export function ChatInboxProvider({ children }: { children: ReactNode }) {

@@ -1,5 +1,14 @@
 # Validación de UMBRA
 
+## Avisos con sonido y comunicados — 22/12/2026
+
+- Pasaron 48 pruebas unitarias, las invariantes PostgreSQL completas y 22 pruebas de navegador locales; se mantiene omitido el escenario antiguo opcional que crea datos de producción.
+- Audio: activación por gesto del navegador, preferencia individual persistente, identificación de mensajes y pedidos nuevos, silencio para mensajes propios y cambios de estado, deduplicación, agrupación de ráfagas y cancelación de avisos en espera al desactivar.
+- Comunicados: permisos de administrador y operador, rechazo de clientes/anónimos/cuentas deshabilitadas, destinatarios activos, transacción completa, recibos privados y reutilización idempotente de solicitudes. Reintentar con contenido distinto se rechaza. La interfaz comprueba selección individual/todas, vista previa, texto escapado, recuperación de un fallo sin duplicados y uso en celular.
+- Supabase y Chrome reales, con un administrador y dos bandas temporales: dos llamadas simultáneas producen un único comunicado con dos copias; cada cliente consulta solo su copia y no puede leer recibos globales. La interfaz envía exclusivamente a los dos destinatarios de prueba. Los comunicados se muestran identificados en el portal del cliente, sin controles de trabajador.
+- Web Audio real: osciladores ejecutados con AudioContext en estado running tras pulsar Probar sonido; un tono para mensaje, dos para pedido, ningún tono por mensajes propios/cambios de estado ni estando desactivado. La preferencia se conserva después de recargar. La reproducción audible depende del volumen y permisos locales; no se alteró el volumen del sistema.
+- Respaldo previo del commit `729654c`: código y tablas/funciones propias, con 93 pedidos y 440 detalles. Los archivos de respaldo y de cuentas temporales se excluyen de GitHub. Dependencias actualizadas con parches compatibles; auditoría npm sin vulnerabilidades conocidas.
+
 ## Acciones rápidas del pedido — 22/12/2026
 
 - Pasaron 42 pruebas unitarias, las invariantes PostgreSQL y 19 pruebas de navegador; el escenario antiguo de creación completa continúa opcional y omitido por defecto.

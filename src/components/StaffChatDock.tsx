@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { MessageSquare, X, ArrowLeft, ArrowUpRight } from "lucide-react";
+import {
+  MessageSquare,
+  X,
+  ArrowLeft,
+  ArrowUpRight,
+  Megaphone,
+} from "lucide-react";
+import BroadcastModal from "./BroadcastModal";
 import { formatInTimeZone } from "date-fns-tz";
 import { useChatInbox } from "../lib/chat";
 import { TZ } from "../lib/domain";
@@ -9,6 +16,7 @@ import ChatThread from "./ChatThread";
 export default function StaffChatDock() {
   const { inbox, unread, error, loading, refresh } = useChatInbox();
   const [open, setOpen] = useState(false);
+  const [broadcast, setBroadcast] = useState(false);
   const [selected, setSelected] = useState("");
   const [search, setSearch] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -26,6 +34,7 @@ export default function StaffChatDock() {
     );
   return (
     <>
+      {broadcast && <BroadcastModal onClose={() => setBroadcast(false)} />}
       <button
         className="customer-chat-launch staff-chat-launch"
         aria-label="Abrir chats del equipo"
@@ -61,6 +70,13 @@ export default function StaffChatDock() {
               </div>
             </div>
             <div className="row-actions">
+              <button
+                className="icon-button"
+                aria-label="Enviar comunicado a organizaciones"
+                onClick={() => setBroadcast(true)}
+              >
+                <Megaphone size={17} />
+              </button>
               <Link
                 className="icon-button"
                 aria-label="Abrir sección de chats"

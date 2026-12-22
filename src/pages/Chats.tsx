@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare, Megaphone } from "lucide-react";
+import BroadcastModal from "../components/BroadcastModal";
 import { useChatInbox } from "../lib/chat";
 import { PageTitle, SearchBox } from "../components/ui";
 import ChatThread from "../components/ChatThread";
@@ -9,10 +10,20 @@ export default function Chats() {
   const [params] = useSearchParams();
   const [selected, setSelected] = useState(params.get("organization") || "");
   const [search, setSearch] = useState("");
+  const [broadcast, setBroadcast] = useState(false);
   const current = inbox.find((c) => c.organization_id === selected);
   return (
     <>
-      <PageTitle title="Chats" />
+      <PageTitle
+        title="Chats"
+        action={
+          <button className="btn" onClick={() => setBroadcast(true)}>
+            <Megaphone size={16} />
+            Enviar comunicado
+          </button>
+        }
+      />
+      {broadcast && <BroadcastModal onClose={() => setBroadcast(false)} />}
       <section className="chat-workspace panel">
         <aside className="chat-inbox">
           <SearchBox
