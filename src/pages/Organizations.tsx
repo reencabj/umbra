@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { Plus, Pencil, History, Phone, ArrowUpRight } from "lucide-react";
+import {
+  Plus,
+  Pencil,
+  History,
+  Phone,
+  ArrowUpRight,
+  KeyRound,
+} from "lucide-react";
+import ClientAccessModal from "../components/ClientAccessModal";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { useApp } from "../state";
@@ -26,6 +34,7 @@ export default function Organizations() {
   const [edit, setEdit] = useState<Organization | null | undefined>();
   const [detail, setDetail] = useState<Organization | null>(null);
   const [contact, setContact] = useState<Organization | null>(null);
+  const [access, setAccess] = useState<Organization | null>(null);
   const [result, setResult] = useState("Contactada");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
@@ -162,6 +171,16 @@ export default function Organizations() {
                       <td>{last ? localDate(last) : "Sin compras"}</td>
                       <td>
                         <div className="row-actions">
+                          {profile?.role === "admin" && (
+                            <button
+                              className="icon-button"
+                              title="Acceso del cliente"
+                              disabled={!o.active}
+                              onClick={() => setAccess(o)}
+                            >
+                              <KeyRound size={16} />
+                            </button>
+                          )}
                           <button
                             className="icon-button"
                             title="Historial y cupos"
@@ -210,6 +229,12 @@ export default function Organizations() {
             await reload();
             setEdit(undefined);
           }}
+        />
+      )}
+      {access && (
+        <ClientAccessModal
+          organization={access}
+          onClose={() => setAccess(null)}
         />
       )}
       {contact && (

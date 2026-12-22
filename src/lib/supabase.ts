@@ -21,13 +21,15 @@ export async function rows<T>(table: string): Promise<T[]> {
       .from(table)
       .select(table === "prices" ? "product_id,white" : "*");
     const columns =
-      table === "prices"
-        ? ["product_id"]
-        : table === "authorized_users"
-          ? ["email"]
-          : ["weekly_usage", "limit_exceptions"].includes(table)
-            ? ["organization_id", "category_id"]
-            : ["id"];
+      table === "client_accounts"
+        ? ["user_id"]
+        : table === "prices"
+          ? ["product_id"]
+          : table === "authorized_users"
+            ? ["email"]
+            : ["weekly_usage", "limit_exceptions"].includes(table)
+              ? ["organization_id", "category_id"]
+              : ["id"];
     for (const column of columns) query = query.order(column);
     const { data, error } = await query.range(offset, offset + 999);
     if (error) throw error;

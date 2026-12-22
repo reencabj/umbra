@@ -4,8 +4,10 @@ import { toast } from "sonner";
 import { db, configured } from "../lib/supabase";
 import { errorMessage, Field } from "../components/ui";
 import AuthLayout from "../components/AuthLayout";
+import { clientEmail } from "../lib/client-access";
 export default function Login() {
   const [mode, setMode] = useState<"login" | "signup" | "recover">("login");
+  const [client, setClient] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,8 +37,12 @@ export default function Login() {
         );
         setMode("login");
       } else {
-        const { error } = await db.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        const { error } = await db.auth.signInWithPassword({
+          email: client ? clientEmail(email) : email,
+          password,
+        });
+        if (error)
+          throw client ? Error("Usuario o contraseña incorrectos.") : error;
       }
     } catch (e) {
       toast.error(errorMessage(e));
@@ -54,13 +60,41 @@ export default function Login() {
             : "Bienvenido de nuevo"
       }
       description={
-        mode === "signup"
-          ? "Usá un correo autorizado por el administrador."
-          : mode === "recover"
-            ? "Te enviaremos un enlace de recuperación."
-            : "Acceso para miembros de UMBRA."
+        client
+          ? "Ingresá con el acceso de tu organización."
+          : mode === "signup"
+            ? "Usá un correo autorizado por el administrador."
+            : mode === "recover"
+              ? "Te enviaremos un enlace de recuperación."
+              : "Acceso para miembros de UMBRA."
       }
     >
+      {mode === "login" && (
+        <div className="segmented login-audience" aria-label="Tipo de acceso">
+          <button
+            type="button"
+            className={!client ? "selected" : ""}
+            onClick={() => {
+              setClient(false);
+              setEmail("");
+              setPassword("");
+            }}
+          >
+            Equipo
+          </button>
+          <button
+            type="button"
+            className={client ? "selected" : ""}
+            onClick={() => {
+              setClient(true);
+              setEmail("");
+              setPassword("");
+            }}
+          >
+            Organización
+          </button>
+        </div>
+      )}
       <form className="auth-form" onSubmit={(e) => void submit(e)}>
         {!configured && (
           <div className="inline-error">
@@ -68,11 +102,15 @@ export default function Login() {
             públicas y volvé a compilar.
           </div>
         )}
-        <Field label="Correo electrónico">
+        <Field
+          label={client ? "Usuario de la organización" : "Correo electrónico"}
+        >
           <input
-            type="email"
-            autoComplete="email"
-            placeholder="tu@correo.com"
+            type={client ? "text" : "email"}
+            autoComplete={client ? "username" : "email"}
+            placeholder={
+              client ? "usuario de tu organización" : "tu@correo.com"
+            }
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -106,24 +144,33 @@ export default function Login() {
           <ArrowRight size={17} />
         </button>
       </form>
-      <footer className={"auth-actions " + (mode !== "login" ? "single" : "")}>
-        <button
-          className="text-link"
-          type="button"
-          onClick={() => setMode(mode === "login" ? "signup" : "login")}
+      {!client && (
+        <footer
+          className={"auth-actions " + (mode !== "login" ? "single" : "")}
         >
-          {mode === "login" ? "Activar cuenta" : "Volver al inicio de sesión"}
-        </button>
-        {mode === "login" && (
           <button
-            className="text-link muted"
+            className="text-link"
             type="button"
-            onClick={() => setMode("recover")}
+            onClick={() => setMode(mode === "login" ? "signup" : "login")}
           >
-            Olvidé mi contraseña
+            {mode === "login" ? "Activar cuenta" : "Volver al inicio de sesión"}
           </button>
-        )}
-      </footer>
+          {mode === "login" && (
+            <button
+              className="text-link muted"
+              type="button"
+              onClick={() => setMode("recover")}
+            >
+              Olvidé mi contraseña
+            </button>
+          )}
+        </footer>
+      )}
+      {client && (
+        <p className="hint auth-client-help">
+          Si necesitás recuperar el acceso, contactá al equipo de UMBRA.
+        </p>
+      )}
     </AuthLayout>
   );
 }

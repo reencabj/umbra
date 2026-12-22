@@ -23,6 +23,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  MessageSquare,
 } from "lucide-react";
 import { Toaster } from "sonner";
 import { db, recoveryLink } from "./lib/supabase";
@@ -34,6 +35,9 @@ import Login from "./pages/Login";
 import Logo from "./components/Logo";
 import AuthLayout from "./components/AuthLayout";
 import PseudonymForm from "./components/PseudonymForm";
+import { useChatInbox } from "./lib/chat";
+const CustomerPortal = lazy(() => import("./pages/CustomerPortal"));
+const Chats = lazy(() => import("./pages/Chats"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Sales = lazy(() => import("./pages/Sales"));
 const Orders = lazy(() => import("./pages/Orders"));
@@ -50,10 +54,13 @@ const links = [
   { to: "/products", name: "Productos", icon: Package },
   { to: "/limits", name: "Stock semanal", icon: SlidersHorizontal },
   { to: "/reports", name: "Reportes", icon: ChartNoAxesCombined },
+  { to: "/chats", name: "Chats", icon: MessageSquare },
   { to: "/settings", name: "Configuración", icon: Settings2 },
 ];
 function Shell() {
-  const { session, profile, data, loading, error, reload } = useApp();
+  const { session, profile, data, clientData, loading, error, reload } =
+    useApp();
+  const { unread } = useChatInbox(!!data && profile?.role !== "client");
   const [mobile, setMobile] = useState(false);
   const [editPseudonym, setEditPseudonym] = useState(false);
   const [recover, setRecover] = useState(recoveryLink);
@@ -70,6 +77,12 @@ function Shell() {
   if (recover && session) return <Recovery onDone={() => setRecover(false)} />;
   if (!session) return loading ? <Spinner /> : <Login />;
   if (loading) return <Spinner />;
+  if (profile?.role === "client" && clientData)
+    return (
+      <Suspense fallback={<Spinner />}>
+        <CustomerPortal />
+      </Suspense>
+    );
   if (!data)
     return (
       <div className="access-error">
@@ -132,6 +145,9 @@ function Shell() {
                 <Icon size={19} />
                 <span>{name}</span>
                 {to === "/sales" && <kbd>+</kbd>}
+                {to === "/chats" && unread > 0 && (
+                  <b className="unread-badge">{unread}</b>
+                )}
               </NavLink>
             </div>
           ))}
@@ -234,6 +250,7 @@ function Shell() {
               <Route path="/products" element={<Products />} />
               <Route path="/limits" element={<Limits />} />
               <Route path="/reports" element={<Reports />} />
+              <Route path="/chats" element={<Chats />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

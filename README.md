@@ -19,7 +19,13 @@ npm run check
 npm run test:e2e
 ```
 
-`npm run check` ejecuta 25 pruebas unitarias, las invariantes PostgreSQL en PGlite y la compilación TypeScript/Vite. `npm run test:e2e` comprueba el acceso privado, la navegación responsive, los comprobantes PNG, la reutilización de fotos y el catálogo compacto con bloqueo preventivo de cupos. El caso E2E completo se habilita solo con `E2E_LIVE=1` y una cuenta temporal expresamente autorizada, suministrada localmente en `work/qa-account.json`. No se guardan credenciales de prueba en GitHub.
+`npm run check` ejecuta 42 pruebas unitarias, las invariantes PostgreSQL en PGlite y la compilación TypeScript/Vite. `npm run test:e2e` comprueba el acceso privado, la navegación responsive, los comprobantes PNG, la reutilización de fotos, el catálogo compacto, el portal y el chat. El caso E2E completo se habilita solo con `E2E_LIVE=1` y una cuenta temporal expresamente autorizada, suministrada localmente en `work/qa-account.json`. No se guardan credenciales de prueba en GitHub.
+
+## Portal de organizaciones
+
+En el acceso se elige **Equipo** (correo) u **Organización** (usuario compartido). El administrador crea, restablece o deshabilita el acceso desde **Organizaciones → Acceso del cliente**, con el icono de llave. Cada banda ve exclusivamente su catálogo disponible, materiales/partes, precios y lavado, cupos, pedidos anteriores y chat privado.
+
+Enviar crea un pedido pendiente y reserva el cupo; el equipo confirma, modifica o anula. Administradores y operadores responden desde **Chats**. Las notas internas y los datos de otras bandas quedan protegidos en la base, además de ocultarse en la interfaz. El portal requiere la Edge Function `portal-access` desplegada aparte del frontend. Ver [instalación y operación del portal](docs/PORTAL-CLIENTES.md).
 
 ## Base de datos y seguridad
 
@@ -40,7 +46,7 @@ En UMBRA ya está configurado Gmail mediante `smtp.gmail.com:465`, con nombre re
 
 - Administradores: configuración, productos/precios, categorías/cupos, organizaciones/contactos y usuarios.
 - Operadores: registrar/editar/anular pedidos, consultar catálogo, organizaciones, límites, historial y reportes.
-- RLS protege todas las tablas. El bucket privado `product-photos` solo permite lectura a miembros autorizados y escritura a administradores.
+- RLS protege todas las tablas. El bucket privado `product-photos` permite al equipo autorizado leer fotografías y a las organizaciones leer únicamente las del catálogo activo; la escritura es exclusiva de administradores.
 - Los roles se consultan en tablas protegidas, nunca en metadatos editables del usuario. Deshabilitar un correo bloquea inmediatamente las consultas y operaciones aunque su token todavía sea válido.
 - Las funciones públicas llaman funciones privadas con comprobaciones explícitas. Se revoca su ejecución anónima. Las ventas y los movimientos no admiten escrituras directas desde el cliente.
 

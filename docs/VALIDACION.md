@@ -1,5 +1,16 @@
 # Validación de UMBRA
 
+## Portal de clientes — 22/12/2026
+
+- Respaldo previo del commit `63c3d94`, código, historial Git, tablas y auditoría. Restauración local verificada: 88 pedidos, 419 detalles, 11 perfiles y 990 auditorías. La ampliación conserva siete fotografías privadas con tamaño y SHA-256 verificados; no contiene contraseñas de Auth ni secretos SMTP.
+- 42 pruebas unitarias y las invariantes PostgreSQL completas pasaron. Las pruebas nuevas cubren alta mediante autorización privada de un solo uso, permisos de la función de servidor, aislamiento entre organizaciones, omisión de notas internas, idempotencia, reservas de cupo, chat, lecturas y bloqueo de cuentas deshabilitadas.
+- 15 pruebas de navegador locales pasaron, incluida gestión de accesos por administrador, ingreso de clientes, pedidos, historial propio, chat de operadores y diseño móvil. El escenario antiguo de creación completa de datos se omite de forma predeterminada.
+- Integración contra Supabase real con un administrador y dos organizaciones temporales: creación y acceso por usuario, consulta exclusiva de historial propio, precios/materiales calculados en servidor, rechazo de modificaciones del cliente, solicitudes simultáneas de equipo/cliente sin sobrepasar el cupo, mensajes Realtime aislados, lecturas y bloqueo inmediato de una sesión deshabilitada. Cambio de usuario y contraseña conserva la organización y el historial.
+- Chrome con backend real: ingreso de cliente y equipo, pedido pendiente, historial anterior del equipo, comprobante PNG, intercambio de mensajes en ambas direcciones, recarga conservando sesión y vista móvil de 390×844 con tres columnas y sin desbordamiento horizontal. Se corrigió un conflicto al compartir nombres de suscripción entre la bandeja y la vista de chats; se verificó con conexiones Realtime reales.
+- Las migraciones son aditivas y no modifican precios ni pedidos preexistentes. El portal no crea accesos para organizaciones reales automáticamente. El chat admite texto; las credenciales se entregan por el administrador, sin envío automático.
+
+Los apartados siguientes registran verificaciones de versiones anteriores y sus respectivas fechas.
+
 Fecha: 27/10/2026. Regla vigente confirmada por el usuario: UMBRA tiene disponibilidad ilimitada; el stock es el cupo semanal de cada banda.
 
 ## Pseudónimos y acceso

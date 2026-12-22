@@ -1,8 +1,8 @@
+import OrderCatalog from "../components/OrderCatalog";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
-  Minus,
   Plus,
   ShoppingBag,
   Trash2,
@@ -17,12 +17,11 @@ import { money, totals, weekWindow, TZ } from "../lib/domain";
 import { fromZonedTime } from "date-fns-tz";
 import { rpc } from "../lib/supabase";
 import { fitCart, quantityLimit } from "../lib/cart";
-import { recipeOf, recipeText } from "../lib/crafting";
+import { recipeOf } from "../lib/crafting";
 import { CraftingSummary } from "../components/CraftingSummary";
 import {
   PageTitle,
   SearchBox,
-  Photo,
   Modal,
   TicketModal,
   errorMessage,
@@ -371,73 +370,19 @@ export default function Sales() {
                 ))}
             </div>
           )}
-          <div className="product-grid">
-            {products
-              .filter(
-                (p) =>
-                  (category === "all" || p.category_id === category) &&
-                  p.name.toLowerCase().includes(search.toLowerCase()),
-              )
-              .map((p) => {
-                const count =
-                  cart.find((c) => c.product_id === p.id)?.quantity || 0;
-                const maximum = quantityLimit(p.id, cart, products, allowance);
-                return (
-                  <article
-                    className={"product-card " + (count ? "in-cart" : "")}
-                    key={p.id}
-                  >
-                    <div className="product-image" aria-hidden="true">
-                      <Photo path={p.image_path} name={p.name} />
-                    </div>
-                    <div className="product-content">
-                      <h3 title={p.name}>{p.name}</h3>
-                      {recipeText(getRecipe(p.id)) && (
-                        <small
-                          className="recipe-note"
-                          title={recipeText(getRecipe(p.id))}
-                        >
-                          {recipeText(getRecipe(p.id))}
-                        </small>
-                      )}
-                      <div className="product-bottom">
-                        <div className="unit-price">
-                          <strong>{money(getPrice(p.id))}</strong>
-                          <span>/ u.</span>
-                        </div>
-                        <div className="stepper">
-                          <button
-                            aria-label={`Quitar ${p.name}`}
-                            disabled={!count}
-                            onClick={() => quantity(p.id, count - 1)}
-                          >
-                            <Minus size={14} />
-                          </button>
-                          <input
-                            aria-label={`Cantidad ${p.name}`}
-                            type="number"
-                            min="0"
-                            max={maximum}
-                            disabled={!selectedOrg?.active}
-                            value={count}
-                            onChange={(e) =>
-                              quantity(p.id, Number(e.target.value) || 0)
-                            }
-                          />
-                          <button
-                            aria-label={`Agregar ${p.name}`}
-                            disabled={!selectedOrg?.active || count >= maximum}
-                            onClick={() => quantity(p.id, count + 1)}
-                          >
-                            <Plus size={14} />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-          </div>
+          <OrderCatalog
+            products={products.filter(
+              (p) =>
+                (category === "all" || p.category_id === category) &&
+                p.name.toLowerCase().includes(search.toLowerCase()),
+            )}
+            cart={cart}
+            price={getPrice}
+            recipe={getRecipe}
+            maximum={(id) => quantityLimit(id, cart, products, allowance)}
+            change={quantity}
+            enabled={!!selectedOrg?.active}
+          />
         </div>
         <aside className="panel order-summary">
           <div className="summary-title">

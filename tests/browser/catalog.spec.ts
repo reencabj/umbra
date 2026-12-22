@@ -4,10 +4,12 @@ import { readFile } from "node:fs/promises";
 let photoRequests: string[][] = [];
 let craftWrites: Record<string, unknown>[] = [];
 let productWrites: Record<string, unknown>[] = [];
+let accessWrites: Record<string, unknown>[] = [];
 test.beforeEach(async ({ page }, testInfo) => {
   photoRequests = [];
   craftWrites = [];
   productWrites = [];
+  accessWrites = [];
   const withCrafting =
     testInfo.title.includes("crafting") ||
     testInfo.title.includes("order pricing");
@@ -174,6 +176,9 @@ test.beforeEach(async ({ page }, testInfo) => {
     { token, expires, user },
   );
   // Intercept all Supabase requests: these tests never use or change real data.
+  await page.routeWebSocket(/^wss:\/\/[^/]+\.supabase\.co\//, (socket) =>
+    socket.close(),
+  );
   await page.route("https://*.supabase.co/**", async (route) => {
     if (route.request().method() === "OPTIONS")
       return route.fulfill({
@@ -184,6 +189,34 @@ test.beforeEach(async ({ page }, testInfo) => {
         },
       });
     const url = new URL(route.request().url());
+    if (url.pathname === "/functions/v1/portal-access") {
+      const input = route.request().postDataJSON();
+      accessWrites.push(input);
+      tables.client_accounts = [
+        {
+          user_id: "fixture-client",
+          organization_id: input.organization_id,
+          username: input.username,
+          enabled: input.enabled,
+          created_at: new Date().toISOString(),
+        },
+      ];
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          username: input.username,
+          enabled: input.enabled,
+          created: accessWrites.length === 1,
+        }),
+      });
+    }
+    if (url.pathname === "/rest/v1/rpc/chat_inbox")
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: "[]",
+      });
     if (
       withCrafting &&
       url.pathname === "/rest/v1/rpc/save_product" &&
@@ -702,4 +735,37 @@ test("order pricing uses only white product prices and adds forty percent once t
   await expect(page.locator("#ticket-export")).toContainText("11.340");
   await expect(page.locator("#ticket-export")).toContainText("LAVADO (40%)");
   expect(craftWrites[0]).toHaveProperty("pricing_version", 2);
+});
+
+test("administrator creates and disables a client account from its organization", async ({
+  page,
+}) => {
+  await page.goto("./#/organizations");
+  const family = page.getByRole("row").filter({ hasText: "Families" });
+  await family.getByTitle("Acceso del cliente", { exact: true }).click();
+  await page
+    .getByLabel("Usuario de la organización", { exact: true })
+    .fill("families-rp");
+  await page
+    .getByLabel("Contraseña inicial", { exact: true })
+    .fill("Fixture-client-pass-123");
+  await page.screenshot({ path: "work/portal-access-modal.png" });
+  await page.getByRole("button", { name: "Crear acceso", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(accessWrites[0]).toMatchObject({
+    organization_id: "org-0",
+    username: "families-rp",
+    enabled: true,
+  });
+  await family.getByTitle("Acceso del cliente", { exact: true }).click();
+  await expect(page.getByLabel("Usuario de la organización")).toHaveValue(
+    "families-rp",
+  );
+  await expect(page.getByLabel("Nueva contraseña (opcional)")).toHaveValue("");
+  await page.getByLabel("Acceso habilitado").uncheck();
+  await page
+    .getByRole("button", { name: "Guardar acceso", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(accessWrites[1]).toMatchObject({ enabled: false, password: "" });
 });

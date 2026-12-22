@@ -3,7 +3,7 @@ export type Status = "pending" | "confirmed" | "delivered" | "cancelled";
 export interface Profile {
   id: string;
   email: string;
-  role: "admin" | "operator";
+  role: "admin" | "operator" | "client";
   enabled: boolean;
   pseudonym: string | null;
 }
@@ -136,6 +136,7 @@ export interface AuthorizedUser {
   enabled: boolean;
 }
 export interface Data {
+  clients: ClientAccount[];
   profiles: Profile[];
   settings: Settings;
   categories: Category[];
@@ -151,6 +152,50 @@ export interface Data {
   stock: Stock[];
   usage: Usage[];
   users: AuthorizedUser[];
+}
+export interface ClientAccount {
+  user_id: string;
+  organization_id: string;
+  username: string;
+  enabled: boolean;
+  created_at: string;
+}
+export interface ClientPortalData {
+  organization: { id: string; name: string; username: string };
+  settings: Pick<
+    Settings,
+    | "system_name"
+    | "washing_bps"
+    | "reset_day"
+    | "reset_minute"
+    | "timezone"
+    | "ticket_footer"
+    | "ticket_compact"
+  >;
+  period_start: string;
+  period_end: string;
+  products: Product[];
+  prices: Price[];
+  categories: Category[];
+  usage: { category_id: string; used: number }[];
+  orders: Order[];
+  items: OrderItem[];
+}
+export interface ChatMessage {
+  id: string;
+  organization_id: string;
+  sender_id: string;
+  sender_name: string;
+  sender_role: Profile["role"];
+  body: string;
+  created_at: string;
+}
+export interface ChatInbox {
+  organization_id: string;
+  organization_name: string;
+  last_message: string | null;
+  last_at: string | null;
+  unread: number;
 }
 export const statusLabel: Record<Status, string> = {
   pending: "Pendiente",

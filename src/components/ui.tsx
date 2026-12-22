@@ -266,10 +266,13 @@ export function TicketModal({
   order: Order;
   onClose: () => void;
 }) {
-  const { data } = useApp();
-  const [compact, setCompact] = useState(data!.settings.ticket_compact);
-  const items = data!.items.filter((i) => i.order_id === order.id);
-  const text = ticket(order, items, data!.settings, compact);
+  const { data, clientData } = useApp();
+  const settings = (data?.settings || clientData?.settings)!;
+  const [compact, setCompact] = useState(settings.ticket_compact);
+  const items = (data?.items || clientData?.items || []).filter(
+    (i) => i.order_id === order.id,
+  );
+  const text = ticket(order, items, settings, compact);
   const png = async () => {
     try {
       const { toPng } = await import("html-to-image");
@@ -309,7 +312,7 @@ export function TicketModal({
         <div className="ticket-mark">
           <Logo decorative />
           <div>
-            {data!.settings.system_name}
+            {settings.system_name}
             <span>COMPROBANTE DE VENTA</span>
           </div>
         </div>

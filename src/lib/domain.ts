@@ -74,7 +74,7 @@ export function weekWindow(
 export function ticket(
   o: Order,
   items: OrderItem[],
-  s: Settings,
+  s: Pick<Settings, "ticket_footer">,
   compact = false,
 ) {
   return [

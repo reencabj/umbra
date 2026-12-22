@@ -2,8 +2,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFile, readdir } from "node:fs/promises";
 const db = new PGlite();
 try {
-  await db.exec(`create role anon; create role authenticated; create schema auth; create schema storage;
- create table auth.users(id uuid primary key,email text);
+  await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create schema storage;
+ create table auth.users(id uuid primary key,email text,raw_app_meta_data jsonb not null default '{}'::jsonb,raw_user_meta_data jsonb not null default '{}'::jsonb);
  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
  grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;
  create table storage.buckets(id text primary key,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
@@ -66,6 +66,16 @@ try {
     throw Error("Order pricing assertions did not complete");
   console.log(
     "PASS: white-price subtotal plus one order-level washing, ignored legacy prices, historical snapshots and stale-client protection.",
+  );
+  const portal = await db.exec(await readFile("tests/portal.sql", "utf8"));
+  if (
+    !portal.some((x) =>
+      x.rows?.some((r) => r.result === "ALL PORTAL ASSERTIONS PASSED"),
+    )
+  )
+    throw Error("Portal assertions did not complete");
+  console.log(
+    "PASS: customer isolation, curated history, server-owned pending orders, chat isolation, unread receipts and immediate revocation.",
   );
 } finally {
   await db.close();
