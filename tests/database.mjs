@@ -89,6 +89,18 @@ try {
   console.log(
     "PASS: atomic order cards, idempotency, current states, activity ordering, unread staff updates, permissions and organization reassignment.",
   );
+  const quick = await db.exec(
+    await readFile("tests/quick-order-status.sql", "utf8"),
+  );
+  if (
+    !quick.some((x) =>
+      x.rows?.some((r) => r.result === "ALL QUICK STATUS ASSERTIONS PASSED"),
+    )
+  )
+    throw Error("Quick status assertions did not complete");
+  console.log(
+    "PASS: staff-only quick confirmation/delivery, stale-version rejection, legal transitions, unchanged historical prices/recipes and no repeated quota or billing.",
+  );
 } catch (error) {
   console.error(
     "DATABASE VALIDATION FAILED:",

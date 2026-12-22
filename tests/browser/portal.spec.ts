@@ -5,6 +5,7 @@ let loginPayload: Record<string, unknown> | null = null;
 let rawStaffReads: string[] = [];
 let fixtureMessages: any[] = [];
 let fixtureTables: Record<string, any[]> = {};
+let advancements: any[] = [];
 const org = "73333333-3333-4333-8333-333333333333";
 const other = "74444444-4444-4444-8444-444444444444";
 
@@ -13,6 +14,7 @@ test.beforeEach(async ({ page }, info) => {
   submissions = [];
   loginPayload = null;
   rawStaffReads = [];
+  advancements = [];
   const staff = info.title.includes("staff chat");
   const login = info.title.includes("organization login");
   const catalog = JSON.parse(
@@ -260,8 +262,52 @@ test.beforeEach(async ({ page }, info) => {
             status: o.status,
             payment: o.payment,
             total: o.total,
+            version: o.version,
           })),
       );
+    }
+    if (url.pathname === "/rest/v1/rpc/advance_order_status") {
+      const p = req.postDataJSON();
+      advancements.push(p);
+      if (!staff)
+        return json(
+          {
+            message: "No tenés permiso para realizar esta operación.",
+            code: "42501",
+          },
+          403,
+        );
+      const o = tables.orders.find((v: any) => v.id === p.p_id);
+      if (!o || o.version !== p.p_version)
+        return json(
+          {
+            message:
+              "El pedido cambió. Revisá su estado actualizado antes de continuar.",
+            code: "40001",
+          },
+          409,
+        );
+      if (!(
+        (o.status === "pending" && p.p_status === "confirmed") ||
+        (o.status === "confirmed" && p.p_status === "delivered")
+      ))
+        return json({ message: "Cambio no disponible." }, 400);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      o.status = p.p_status;
+      o.version++;
+      const m = fixtureMessages.find((v) => v.order_id === o.id);
+      if (m) {
+        m.activity_at = new Date().toISOString();
+        m.activity_by = user.id;
+      }
+      return json({
+        id: o.id,
+        number: o.number,
+        status: o.status,
+        total: o.total,
+        payment: o.payment,
+        version: o.version,
+      });
     }
     if (url.pathname === "/rest/v1/rpc/mark_chat_read") {
       read.add(req.postDataJSON().p_org);
@@ -596,6 +642,12 @@ test("customer order card follows current status and opens the own order without
     exact: true,
   });
   await expect(chat.getByLabel("Estado del pedido: Pendiente")).toBeVisible();
+  await expect(
+    chat.getByRole("button", { name: "Confirmar pedido", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    chat.getByRole("button", { name: "Marcar como entregado", exact: true }),
+  ).toHaveCount(0);
   for (const [status, label] of [
     ["confirmed", "Confirmado"],
     ["delivered", "Entregado"],
@@ -606,6 +658,11 @@ test("customer order card follows current status and opens the own order without
       document.dispatchEvent(new Event("visibilitychange")),
     );
     await expect(chat.getByLabel("Estado del pedido: " + label)).toBeVisible();
+    await expect(
+      chat.getByRole("button", {
+        name: /Confirmar pedido|Marcar como entregado/,
+      }),
+    ).toHaveCount(0);
   }
   fixtureTables.orders[0].status = "cancelled";
   fixtureMessages.at(-1).activity_at = new Date().toISOString();
@@ -624,4 +681,128 @@ test("customer order card follows current status and opens the own order without
     ticket.getByRole("link", { name: "Gestionar pedido" }),
   ).toHaveCount(0);
   expect(rawStaffReads).toEqual([]);
+});
+
+test("staff chat quick actions confirm and deliver in place, preserve the amount and block repeated clicks", async ({
+  page,
+}) => {
+  fixtureTables.orders[0].status = "pending";
+  fixtureMessages.push({
+    id: "quick-card",
+    organization_id: org,
+    sender_id: "fixture-customer",
+    sender_name: "Families",
+    sender_role: "client",
+    kind: "order",
+    order_id: "old-order",
+    body: "Pedido realizado #42",
+    created_at: new Date().toISOString(),
+  });
+  await page.goto("./#/products");
+  await page
+    .getByRole("button", { name: "Abrir chats del equipo", exact: true })
+    .click();
+  const dock = page.getByRole("dialog", {
+    name: "Chats del equipo",
+    exact: true,
+  });
+  await dock.getByRole("button", { name: /Families/ }).click();
+  const card = dock.locator(".chat-order-card");
+  await expect(
+    card.getByRole("button", { name: "Confirmar pedido", exact: true }),
+  ).toBeInViewport();
+  await expect(
+    card.getByRole("button", { name: "Confirmar pedido", exact: true }),
+  ).toBeVisible();
+  await expect(
+    card.getByRole("button", { name: "Marcar como entregado", exact: true }),
+  ).toHaveCount(0);
+  await card
+    .getByRole("button", { name: "Confirmar pedido", exact: true })
+    .click();
+  await card.getByRole("button", { name: "Volver", exact: true }).click();
+  expect(advancements).toHaveLength(0);
+  await card
+    .getByRole("button", { name: "Confirmar pedido", exact: true })
+    .click();
+  await card
+    .getByRole("button", { name: "Sí, confirmar", exact: true })
+    .evaluate((button: HTMLButtonElement) => {
+      button.click();
+      button.click();
+    });
+  await expect(card.getByLabel("Estado del pedido: Confirmado")).toBeVisible();
+  expect(advancements).toHaveLength(1);
+  expect(advancements[0]).toEqual({
+    p_id: "old-order",
+    p_version: 1,
+    p_status: "confirmed",
+  });
+  await expect(card).toContainText("12.500");
+  await expect(page).toHaveURL(/#\/products$/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    card.getByRole("button", { name: "Marcar como entregado", exact: true }),
+  ).toBeInViewport();
+  await card
+    .getByRole("button", { name: "Marcar como entregado", exact: true })
+    .click();
+  await card
+    .getByRole("button", { name: "Sí, marcar entregado", exact: true })
+    .click();
+  await expect(card.getByLabel("Estado del pedido: Entregado")).toBeVisible();
+  expect(advancements).toHaveLength(2);
+  expect(advancements[1].p_version).toBe(2);
+  await expect(
+    card.getByRole("button", {
+      name: /Confirmar pedido|Marcar como entregado/,
+    }),
+  ).toHaveCount(0);
+  expect(fixtureTables.orders).toHaveLength(1);
+  expect(fixtureMessages.filter((m) => m.kind === "order")).toHaveLength(1);
+  await page.screenshot({ path: "work/acciones-pedido-chat-celular.png" });
+});
+
+test("staff chat quick action refreshes a conflicting order without retrying or changing it", async ({
+  page,
+}) => {
+  fixtureTables.orders[0].status = "pending";
+  fixtureMessages.push({
+    id: "quick-card",
+    organization_id: org,
+    sender_id: "fixture-customer",
+    sender_name: "Families",
+    sender_role: "client",
+    kind: "order",
+    order_id: "old-order",
+    body: "Pedido realizado #42",
+    created_at: new Date().toISOString(),
+  });
+  await page.goto("./#/chats");
+  await page
+    .locator(".chat-inbox > button")
+    .filter({ hasText: "Families" })
+    .click();
+  const card = page.locator(".chat-conversation .chat-order-card");
+  await card
+    .getByRole("button", { name: "Confirmar pedido", exact: true })
+    .click();
+  fixtureTables.orders[0].version = 2;
+  fixtureTables.orders[0].total = 19000;
+  await card
+    .getByRole("button", { name: "Sí, confirmar", exact: true })
+    .click();
+  await expect(card.getByRole("alert")).toContainText("El pedido cambió");
+  await expect(card).toContainText("19.000");
+  expect(advancements).toHaveLength(1);
+  expect(fixtureTables.orders[0].status).toBe("pending");
+  await card
+    .getByRole("button", { name: "Confirmar pedido", exact: true })
+    .click();
+  await card
+    .getByRole("button", { name: "Sí, confirmar", exact: true })
+    .click();
+  await expect(card.getByLabel("Estado del pedido: Confirmado")).toBeVisible();
+  expect(advancements).toHaveLength(2);
+  expect(advancements[1].p_version).toBe(2);
 });

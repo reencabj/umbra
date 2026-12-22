@@ -21,7 +21,7 @@ export default function ChatThread({
   initialDraft?: string;
   onDraftChange?: (value: string) => void;
 }) {
-  const { session, profile } = useApp();
+  const { session, profile, reload } = useApp();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [orders, setOrders] = useState<Record<string, ChatOrderSummary>>({});
   const messagesRef = useRef<ChatMessage[]>([]);
@@ -37,10 +37,12 @@ export default function ChatThread({
   const [more, setMore] = useState(false);
   const [olderBusy, setOlderBusy] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const requestKey = useRef(crypto.randomUUID());
   const readCallback = useRef(onRead);
   const retry = useRef<() => void>(() => undefined);
+  const requestSequence = useRef(0);
   readCallback.current = onRead;
   useEffect(() => {
     let alive = true;
@@ -54,6 +56,7 @@ export default function ChatThread({
     follow.current = true;
     requestKey.current = crypto.randomUUID();
     const load = async () => {
+      const sequence = ++requestSequence.current;
       try {
         const { data, error } = await db
           .from("conversation_messages")
@@ -63,7 +66,7 @@ export default function ChatThread({
           .order("id", { ascending: false })
           .limit(100);
         if (error) throw error;
-        if (!alive) return;
+        if (!alive || sequence !== requestSequence.current) return;
         const latest = (data || []) as ChatMessage[];
         const oldest = latest[latest.length - 1];
         const older =
@@ -92,7 +95,7 @@ export default function ChatThread({
               p_ids: ids,
             })
           : [];
-        if (!alive) return;
+        if (!alive || sequence !== requestSequence.current) return;
         setOrders(Object.fromEntries(summary.map((o) => [o.id, o])));
         if (latest.length < 100) reachedStart.current = true;
         setMore(latest.length === 100 && !reachedStart.current);
@@ -101,9 +104,10 @@ export default function ChatThread({
           await rpc("mark_chat_read", { p_org: organizationId });
         if (alive) readCallback.current?.();
       } catch (e) {
-        if (alive) setError(errorMessage(e));
+        if (alive && sequence === requestSequence.current)
+          setError(errorMessage(e));
       } finally {
-        if (alive) setLoading(false);
+        if (alive && sequence === requestSequence.current) setLoading(false);
       }
     };
     const visible = () => {
@@ -145,10 +149,19 @@ export default function ChatThread({
     if (follow.current && viewport.current)
       viewport.current.scrollTop = viewport.current.scrollHeight;
   }, [messages]);
+  useEffect(() => {
+    const observer = new ResizeObserver(() => {
+      if (follow.current && viewport.current)
+        viewport.current.scrollTop = viewport.current.scrollHeight;
+    });
+    if (content.current) observer.observe(content.current);
+    return () => observer.disconnect();
+  }, []);
   const older = async () => {
     const first = messages[0];
     if (!first) return;
     setOlderBusy(true);
+    const sequence = requestSequence.current;
     follow.current = false;
     try {
       const { data, error } = await db
@@ -187,7 +200,8 @@ export default function ChatThread({
           p_org: organizationId,
           p_ids: ids,
         });
-        setOrders(Object.fromEntries(summary.map((o) => [o.id, o])));
+        if (sequence === requestSequence.current)
+          setOrders(Object.fromEntries(summary.map((o) => [o.id, o])));
       }
       setMore(data.length === 100);
       if (data.length < 100) reachedStart.current = true;
@@ -195,6 +209,27 @@ export default function ChatThread({
       setError(errorMessage(e));
     } finally {
       setOlderBusy(false);
+    }
+  };
+  const advanceOrder = async (
+    id: string,
+    version: number,
+    status: "confirmed" | "delivered",
+  ) => {
+    try {
+      const updated = await rpc<ChatOrderSummary>("advance_order_status", {
+        p_id: id,
+        p_version: version,
+        p_status: status,
+      });
+      requestSequence.current++;
+      setOrders((previous) => ({ ...previous, [id]: updated }));
+      void reload();
+      retry.current();
+      readCallback.current?.();
+    } catch (e) {
+      retry.current();
+      throw e;
     }
   };
   const send = async () => {
@@ -249,44 +284,50 @@ export default function ChatThread({
             follow.current = e.scrollHeight - e.scrollTop - e.clientHeight < 80;
         }}
       >
-        {more && (
-          <button
-            className="text-link"
-            disabled={olderBusy}
-            onClick={() => void older()}
-          >
-            {olderBusy ? "Cargando…" : "Ver mensajes anteriores"}
-          </button>
-        )}
-        {loading && <p className="muted">Cargando conversación…</p>}
-        {!loading && !messages.length && (
-          <div className="chat-empty">Iniciá la conversación con UMBRA.</div>
-        )}
-        {messages.map((m) => (
-          <article
-            key={m.id}
-            className={
-              "chat-message " + (m.sender_id === session?.user.id ? "own" : "")
-            }
-          >
-            <header>
-              <b>{m.sender_name}</b>
-              <time dateTime={m.created_at}>
-                {formatInTimeZone(m.created_at, TZ, "dd/MM · HH:mm")}
-              </time>
-            </header>
-            {m.kind === "order" && m.order_id ? (
-              <ChatOrderCard
-                orderId={m.order_id}
-                order={orders[m.order_id]}
-                staff={profile?.role !== "client"}
-                onOpenOrder={onOpenOrder}
-              />
-            ) : (
-              <p>{m.body}</p>
-            )}
-          </article>
-        ))}
+        <div className="chat-message-content" ref={content}>
+          {more && (
+            <button
+              className="text-link"
+              disabled={olderBusy}
+              onClick={() => void older()}
+            >
+              {olderBusy ? "Cargando…" : "Ver mensajes anteriores"}
+            </button>
+          )}
+          {loading && <p className="muted">Cargando conversación…</p>}
+          {!loading && !messages.length && (
+            <div className="chat-empty">Iniciá la conversación con UMBRA.</div>
+          )}
+          {messages.map((m) => (
+            <article
+              key={m.id}
+              className={
+                "chat-message " +
+                (m.sender_id === session?.user.id ? "own" : "")
+              }
+            >
+              <header>
+                <b>{m.sender_name}</b>
+                <time dateTime={m.created_at}>
+                  {formatInTimeZone(m.created_at, TZ, "dd/MM · HH:mm")}
+                </time>
+              </header>
+              {m.kind === "order" && m.order_id ? (
+                <ChatOrderCard
+                  orderId={m.order_id}
+                  order={orders[m.order_id]}
+                  staff={
+                    profile?.role === "admin" || profile?.role === "operator"
+                  }
+                  onOpenOrder={onOpenOrder}
+                  onAdvance={advanceOrder}
+                />
+              ) : (
+                <p>{m.body}</p>
+              )}
+            </article>
+          ))}
+        </div>
       </div>
       {error && (
         <div className="chat-error" role="alert">

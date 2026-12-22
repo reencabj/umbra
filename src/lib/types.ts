@@ -196,7 +196,7 @@ export interface ChatMessage {
 }
 export type ChatOrderSummary = Pick<
   Order,
-  "id" | "number" | "status" | "total" | "payment"
+  "id" | "number" | "status" | "total" | "payment" | "version"
 >;
 export interface ChatInbox {
   organization_id: string;

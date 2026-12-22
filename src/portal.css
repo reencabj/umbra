@@ -256,6 +256,13 @@ nav a .unread-badge {
   padding: 11px 13px;
   border-radius: 9px;
 }
+.chat-message-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+  flex-shrink: 0;
+}
 .chat-message.own {
   align-self: flex-end;
   background: #303030;
@@ -453,6 +460,35 @@ nav a .unread-badge {
 .chat-order-card > .btn {
   margin-top: 15px;
   justify-content: space-between;
+}
+.chat-order-actions {
+  margin-top: 15px;
+}
+.chat-order-confirm {
+  padding: 12px;
+  border: 1px solid #444;
+  border-radius: 7px;
+  background: #222;
+}
+.chat-order-confirm p {
+  font-size: 11px;
+  margin: 0 0 10px;
+}
+.chat-order-confirm > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.chat-order-confirm .btn {
+  flex: 1;
+  justify-content: center;
+  white-space: normal;
+}
+.chat-order-card .chat-order-error {
+  color: #ddd;
+  font-size: 11px;
+  line-height: 1.5;
+  margin: 10px 0 0;
 }
 .order-progress {
   list-style: none;

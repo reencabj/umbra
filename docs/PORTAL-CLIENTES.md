@@ -31,6 +31,8 @@ El equipo también puede abrir **Chats** desde el botón flotante de cualquier s
 
 Cada pedido nuevo crea una única tarjeta **Pedido realizado** dentro de su conversación. El equipo usa **Ir al pedido → Gestionar pedido** para trabajar sobre ese pedido. El cliente usa **Ver pedido** para abrir exclusivamente su comprobante. La barra muestra Pendiente, Confirmado o Entregado; un pedido anulado aparece separado como anulado.
 
+Administradores y operadores pueden usar **Confirmar pedido** cuando está pendiente y **Marcar como entregado** cuando está confirmado. Cada acción se confirma dentro de la tarjeta. No aparecen en pedidos entregados o anulados ni en el portal del cliente. El servidor comprueba el rol habilitado y la versión del pedido; una tarjeta desactualizada se actualiza y requiere revisar la acción, sin reintentar el cambio automáticamente. La operación solo cambia estado, versión y fecha de modificación: conserva los importes, precios, materiales, fecha original y cupo reservado.
+
 Los cambios de estado actualizan la tarjeta original, reordenan la bandeja y vuelven a mostrarla como no leída para los demás participantes. El importe y el estado se obtienen desde el pedido actual mediante una función con permisos, sin exponer notas internas. Si se corrige la organización del pedido, su tarjeta pasa al chat correcto. No se generan tarjetas retroactivas para pedidos anteriores ni importaciones históricas.
 
 Las contraseñas no se almacenan en las tablas del portal. Las políticas de la base y las funciones de servidor restringen cada organización a sus propios pedidos y mensajes. Deshabilitar la cuenta o la organización bloquea inmediatamente nuevas consultas y operaciones aunque exista una sesión anterior.
@@ -40,6 +42,7 @@ Las contraseñas no se almacenan en las tablas del portal. Las políticas de la 
 - Migración `customer_portal`, que añade tablas, funciones y políticas sin reescribir pedidos ni precios.
 - Migraciones `customer_provisioning_intents` y `customer_provisioning_service`, para la creación atómica de cuentas mediante Auth Admin y sus permisos de servidor.
 - Migración `order_chat_events`, con tarjetas automáticas transaccionales y consulta protegida del estado actual del pedido.
+- Migración `quick_chat_order_status`, con confirmación y entrega protegidas para el equipo y control de versión.
 - Edge Function `portal-access`, que verifica la identidad real y el permiso de administrador antes de provisionar cuentas.
 - Frontend publicado mediante el flujo habitual de GitHub Pages.
 - La publicación Realtime incluye únicamente la tabla nueva `conversation_messages`; sus permisos se aplican también a las suscripciones.

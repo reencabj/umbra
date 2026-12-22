@@ -1,5 +1,13 @@
 # Validación de UMBRA
 
+## Acciones rápidas del pedido — 22/12/2026
+
+- Pasaron 42 pruebas unitarias, las invariantes PostgreSQL y 19 pruebas de navegador; el escenario antiguo de creación completa continúa opcional y omitido por defecto.
+- Nuevas comprobaciones: administradores y operadores habilitados pueden confirmar y entregar; clientes, anónimos y trabajadores deshabilitados no pueden hacerlo. El servidor rechaza saltos de estado, retrocesos, anulados y versiones antiguas.
+- Confirmación y entrega conservan los registros de detalles, recetas, importes, porcentajes, fechas originales y notas; no consumen cupo nuevamente ni duplican facturación o tarjetas. Se verificó incluso después de modificar precios y lavado en el escenario local aislado.
+- Chrome: confirmación dentro de la tarjeta, cancelación antes de ejecutar, bloqueo del doble clic, recuperación de un conflicto sin reintento automático, entrega en celular y ausencia de controles de gestión para clientes.
+- Supabase real con cuentas temporales: dos confirmaciones simultáneas aceptan solo una; se comprueba versión nueva y se rechaza al cliente. Chrome con backend real confirma y entrega desde el flotante sin navegar, y el cliente ve los dos cambios por Realtime.
+
 ## Chat flotante y seguimiento de pedidos — 22/12/2026
 
 - 42 pruebas unitarias, las invariantes PostgreSQL y 17 pruebas de navegador locales pasaron. El escenario antiguo de creación completa se mantiene opcional y omitido de forma predeterminada.

@@ -27,6 +27,8 @@ En el acceso se elige **Equipo** (correo) u **Organización** (usuario compartid
 
 El equipo tiene además un chat flotante en todas las pantallas, con conversaciones recientes y borradores por banda. Cada pedido nuevo genera una tarjeta en su chat con importe, progreso y acceso al detalle. El estado se consulta desde el pedido real; confirmar, entregar, editar o anular actualiza la misma tarjeta. Las ventas anteriores no se vuelcan automáticamente al chat. Ver [opciones de mejora planificadas](docs/MEJORAS-PROPUESTAS.md).
 
+Las tarjetas permiten **Confirmar pedido** y **Marcar como entregado** directamente desde el chat del equipo, con confirmación visible. La base valida permisos y versión, permite únicamente Pendiente → Confirmado → Entregado y conserva precios, materiales y cupo. Los clientes consultan el estado y su comprobante.
+
 Enviar crea un pedido pendiente y reserva el cupo; el equipo confirma, modifica o anula. Administradores y operadores responden desde **Chats**. Las notas internas y los datos de otras bandas quedan protegidos en la base, además de ocultarse en la interfaz. El portal requiere la Edge Function `portal-access` desplegada aparte del frontend. Ver [instalación y operación del portal](docs/PORTAL-CLIENTES.md).
 
 ## Base de datos y seguridad
