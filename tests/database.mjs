@@ -57,6 +57,16 @@ try {
   console.log(
     "PASS: crafting snapshots, exact quantities, permissions, legacy compatibility and catalog idempotency.",
   );
+  const pricing = await db.exec(await readFile("tests/pricing.sql", "utf8"));
+  if (
+    !pricing.some((x) =>
+      x.rows?.some((r) => r.result === "ALL PRICING ASSERTIONS PASSED"),
+    )
+  )
+    throw Error("Order pricing assertions did not complete");
+  console.log(
+    "PASS: white-price subtotal plus one order-level washing, ignored legacy prices, historical snapshots and stale-client protection.",
+  );
 } finally {
   await db.close();
 }

@@ -2,7 +2,7 @@
 
 La banda entrega el importe en dinero, los materiales y las partes. Cada producto permite editar el material, su cantidad por unidad, la parte y su cantidad desde **Productos → Editar**. Las cantidades se multiplican por las unidades del pedido y se agrupan por recurso en el resumen, el comprobante y los reportes. Los CSV incluyen los requisitos por pedido; los Excel también incluyen una hoja **Materiales y partes**.
 
-Los importes de la tabla de crafteos son precios base iguales en Blanco y Negro. El lavado configurado se aplica una sola vez al dinero negro. No modifica las cantidades de materiales ni de partes. Todos los cargadores del catálogo de las capturas tienen precio base de $500 en ambos métodos.
+Cada producto tiene un único precio en blanco. El pedido suma cantidades × precios blancos y, si el pago es Negro, agrega el lavado configurado una sola vez sobre ese subtotal. No se configura un precio negro por producto. Por ejemplo, un subtotal blanco de $10.000 con lavado del 40% se cobra a $14.000 en Negro. El redondeo se realiza una sola vez sobre el total del pedido. No modifica las cantidades de materiales ni de partes. Los cargadores tienen precio base de $500.
 
 Se conservan los nombres y los identificadores de los artículos anteriores: **Pistola Puissance** corresponde a SB Puissance; **Pistola .50** corresponde a Impulse Mk. IV. MK26 es otro artículo. También se reutilizan los dos cargadores anteriores. El catálogo queda con 13 armas crafteables, 9 cargadores y los 3 artículos anteriores de balas, chaleco y placa. Las categorías y sus límites configurados se conservan.
 

@@ -33,6 +33,18 @@ const items = [
   },
 ] as OrderItem[];
 describe("exact money", () => {
+  it("adds forty percent once to the complete white-price subtotal", () =>
+    expect(
+      totals(
+        [
+          { quantity: 1, unit_price: 7000 },
+          { quantity: 1, unit_price: 500 },
+          { quantity: 10, unit_price: 60 },
+        ],
+        "black",
+        4000,
+      ),
+    ).toEqual({ subtotal: 8100, washing: 3240, total: 11340 }));
   it("white has no washing", () =>
     expect(
       totals(

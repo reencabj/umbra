@@ -95,7 +95,7 @@ export default function Sales() {
     const old = originalItems.find((i) => i.product_id === id);
     return edit && edit.payment === payment && old
       ? old.unit_price
-      : (data.prices.find((p) => p.product_id === id)?.[payment] ?? 0);
+      : (data.prices.find((p) => p.product_id === id)?.white ?? 0);
   };
   const getRecipe = (id: string) =>
     recipeOf(
@@ -247,6 +247,7 @@ export default function Sales() {
           version: edit?.version,
           request_key: requestKey,
           crafting_version: 1,
+          pricing_version: 2,
           organization_id: org,
           payment,
           status,
@@ -479,7 +480,7 @@ export default function Sales() {
           </div>
           <div className="summary-totals">
             <div>
-              <span>Subtotal</span>
+              <span>Subtotal base</span>
               <b>{money(amount.subtotal)}</b>
             </div>
             <div>

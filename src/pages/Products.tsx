@@ -64,7 +64,6 @@ export default function Products() {
                 <th>Producto</th>
                 <th>Categoría</th>
                 <th>Precio blanco</th>
-                <th>Precio negro</th>
                 <th>Crafteo por unidad</th>
                 <th>Estado</th>
                 {admin && <th>Acciones</th>}
@@ -97,12 +96,6 @@ export default function Products() {
                     <td className="amount">
                       {money(
                         data.prices.find((v) => v.product_id === p.id)?.white ||
-                          0,
-                      )}
-                    </td>
-                    <td className="amount">
-                      {money(
-                        data.prices.find((v) => v.product_id === p.id)?.black ||
                           0,
                       )}
                     </td>
@@ -168,7 +161,6 @@ function ProductEditor({
     p?.category_id || data!.categories[0]?.id || "",
   );
   const [white, setWhite] = useState(price?.white || 0);
-  const [black, setBlack] = useState(price?.black || 0);
   const [recipe, setRecipe] = useState(recipeOf(p || undefined));
   const [active, setActive] = useState(p?.active ?? true);
   const [archived, setArchived] = useState(p?.archived ?? false);
@@ -211,7 +203,6 @@ function ProductEditor({
           description,
           category_id: category,
           white,
-          black,
           ...recipe,
           image_path: path,
           low_stock: p?.low_stock ?? 5,
@@ -265,30 +256,17 @@ function ProductEditor({
             ))}
           </select>
         </Field>
-        <div className="form-grid">
-          <Field label="Precio blanco">
-            <input
-              type="number"
-              min="0"
-              max="1000000000"
-              step="1"
-              required
-              value={white}
-              onChange={(e) => setWhite(Number(e.target.value))}
-            />
-          </Field>
-          <Field label="Precio negro (sin lavado)">
-            <input
-              type="number"
-              min="0"
-              max="1000000000"
-              step="1"
-              required
-              value={black}
-              onChange={(e) => setBlack(Number(e.target.value))}
-            />
-          </Field>
-        </div>
+        <Field label="Precio blanco">
+          <input
+            type="number"
+            min="0"
+            max="1000000000"
+            step="1"
+            required
+            value={white}
+            onChange={(e) => setWhite(Number(e.target.value))}
+          />
+        </Field>
         <fieldset className="recipe-editor">
           <legend>Crafteo por unidad</legend>
           <div className="form-grid">

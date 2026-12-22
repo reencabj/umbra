@@ -1,0 +1,50 @@
+begin;
+create function pg_temp.price_assert(ok boolean,message text) returns void language plpgsql as $$ begin if ok is distinct from true then raise exception 'PRICING TEST FAILED: %',message;end if;end $$;
+insert into public.authorized_users(email,role) values('pricing-admin@example.invalid','admin');
+insert into auth.users(id,email) values('51111111-1111-4111-8111-111111111111','pricing-admin@example.invalid');
+select set_config('request.jwt.claim.sub','51111111-1111-4111-8111-111111111111',true);
+set local role authenticated;
+update public.settings set washing_bps=4000 where id=1;
+create temporary table pricing_test_state(order_id uuid,product_id uuid,organization_id uuid);
+do $$ declare org uuid; cat uuid; a uuid; b uuid; oid uuid; o public.orders; payload jsonb; blocked boolean:=false; begin
+ insert into public.organizations(name,code) values('__PRICING__','__PRICING__') returning id into org;
+ insert into public.categories(name,weekly_limit) values('__PRICING__',null) returning id into cat;
+ a:=public.save_product(jsonb_build_object('name','__PRICE 7000__','category_id',cat,'white',7000,'black',999999));
+ b:=public.save_product(jsonb_build_object('name','__PRICE 500__','category_id',cat,'white',500));
+ perform pg_temp.price_assert((select white=black and white=7000 from public.prices where product_id=a),'legacy product-level black input cannot define a separate price');
+ payload:=jsonb_build_object('pricing_version',2,'crafting_version',1,'request_key',gen_random_uuid(),'organization_id',org,'payment','black','status','confirmed','items',jsonb_build_array(jsonb_build_object('product_id',a,'quantity',2),jsonb_build_object('product_id',b,'quantity',3)));
+ oid:=public.save_order(payload);
+ perform pg_temp.price_assert((select subtotal=15500 and washing=6200 and total=21700 from public.orders where id=oid),'white order total plus forty percent exactly once');
+ perform pg_temp.price_assert(public.save_order(payload)=oid,'repeat submission cannot duplicate washing or order');
+ begin perform public.save_order(payload-'pricing_version');exception when others then blocked:=sqlerrm like 'Actualizá la página%';end;
+ perform pg_temp.price_assert(blocked,'cached old black-pricing clients are rejected');
+ update public.settings set washing_bps=6000 where id=1;
+ perform public.save_product(jsonb_build_object('id',a,'name','__PRICE 7000__','category_id',cat,'white',9000));
+ select * into o from public.orders where id=oid;
+ perform public.save_order(payload||jsonb_build_object('id',oid,'version',o.version,'items',jsonb_build_array(jsonb_build_object('product_id',a,'quantity',1),jsonb_build_object('product_id',b,'quantity',3))));
+ perform pg_temp.price_assert((select subtotal=8500 and washing_bps=4000 and washing=3400 and total=11900 from public.orders where id=oid),'edits keep saved base prices and washing percentage');
+ perform pg_temp.price_assert((select unit_price=7000 from public.order_items where order_id=oid and product_id=a),'saved unit price unchanged');
+ oid:=public.save_order(payload||jsonb_build_object('request_key',gen_random_uuid(),'items',jsonb_build_array(jsonb_build_object('product_id',b,'quantity',1))));
+ perform pg_temp.price_assert((select subtotal=500 and washing_bps=6000 and total=800 from public.orders where id=oid),'new orders use current percentage');
+ insert into pricing_test_state values(oid,b,org);
+end $$;
+-- Simulate an existing sale created under the previous independent black-price policy.
+reset role;
+update public.orders set subtotal=700,washing_bps=4000,washing=280,total=980 where id=(select order_id from pricing_test_state);
+update public.order_items set unit_price=700 where order_id=(select order_id from pricing_test_state);
+-- A stale black catalog value must not affect any new order.
+update public.prices set black=99000 where product_id=(select product_id from pricing_test_state);
+set local role authenticated;
+do $$ declare x record; o public.orders; oid uuid; payload jsonb; begin
+ select * into x from pricing_test_state;
+ select * into o from public.orders where id=x.order_id;
+ payload:=jsonb_build_object('pricing_version',2,'crafting_version',1,'organization_id',x.organization_id,'payment','black','status','confirmed','items',jsonb_build_array(jsonb_build_object('product_id',x.product_id,'quantity',2)));
+ perform public.save_order(payload||jsonb_build_object('id',o.id,'version',o.version));
+ perform pg_temp.price_assert((select subtotal=1400 and washing=560 and total=1960 from public.orders where id=o.id),'legacy sales retain original stored prices on edit');
+ oid:=public.save_order(payload||jsonb_build_object('request_key',gen_random_uuid()));
+ perform pg_temp.price_assert((select subtotal=1000 and washing=600 and total=1600 from public.orders where id=oid),'legacy black catalog column is ignored');
+ oid:=public.save_order((payload-'pricing_version')||jsonb_build_object('request_key',gen_random_uuid(),'payment','white'));
+ perform pg_temp.price_assert((select subtotal=1000 and washing=0 and total=1000 from public.orders where id=oid),'white orders have no washing');
+end $$;
+select 'ALL PRICING ASSERTIONS PASSED' result;
+rollback;

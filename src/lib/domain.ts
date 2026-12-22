@@ -97,7 +97,7 @@ export function ticket(
     ),
     "",
     o.payment === "black"
-      ? `SUBTOTAL NEGRO: ${money(o.subtotal)}\nLAVADO (${o.washing_bps / 100}%): ${money(o.washing)}`
+      ? `SUBTOTAL SIN LAVADO: ${money(o.subtotal)}\nLAVADO (${o.washing_bps / 100}%): ${money(o.washing)}`
       : "PAGO: BLANCO",
     `TOTAL: ${money(o.total)}`,
     craftingTotals(items).length

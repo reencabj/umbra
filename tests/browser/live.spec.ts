@@ -76,9 +76,9 @@ test("live Supabase: dynamic products, private photos, sales, tickets, edits, sh
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("link", { name: "Productos", exact: true }).click();
-  for (const [name, white, black] of [
-    [alpha, "12500", "17500"],
-    [beta, "15000", "21000"],
+  for (const [name, white] of [
+    [alpha, "12500"],
+    [beta, "15000"],
   ]) {
     await page
       .getByRole("button", { name: "Crear producto", exact: true })
@@ -88,7 +88,6 @@ test("live Supabase: dynamic products, private photos, sales, tickets, edits, sh
       .getByLabel("Categoría", { exact: true })
       .selectOption({ label: category });
     await page.getByLabel("Precio blanco", { exact: true }).fill(white);
-    await page.getByLabel("Precio negro (sin lavado)").fill(black);
     if (name === alpha) {
       const image = await page.evaluate(() => {
         const canvas = document.createElement("canvas");
@@ -124,6 +123,14 @@ test("live Supabase: dynamic products, private photos, sales, tickets, edits, sh
     .selectOption({ label: org });
   await page.getByRole("button", { name: "Negro", exact: true }).click();
   await page.getByLabel("Cantidad " + alpha, { exact: true }).fill("1");
+  const washText = await page.locator(".summary-totals").innerText();
+  const washPercent = Number(
+    washText.match(/Lavado\s*\(([\d.,]+)%\)/)![1].replace(",", "."),
+  );
+  const oneTotal = 12500 + Math.round((12500 * washPercent) / 100);
+  const twoTotal = 25000 + Math.round((25000 * washPercent) / 100);
+  const expectedOne = oneTotal.toLocaleString("es-AR");
+  const expectedTwo = twoTotal.toLocaleString("es-AR");
   await page
     .getByRole("button", { name: "Confirmar pedido", exact: true })
     .click();
@@ -131,7 +138,7 @@ test("live Supabase: dynamic products, private photos, sales, tickets, edits, sh
     .getByRole("button", { name: "Registrar venta", exact: true })
     .click();
   await expect(page.getByRole("dialog", { name: /Comprobante/ })).toContainText(
-    "26.250",
+    expectedOne,
     {
       timeout: 30000,
     },
@@ -140,7 +147,7 @@ test("live Supabase: dynamic products, private photos, sales, tickets, edits, sh
     .getByRole("button", { name: "Copiar ticket", exact: true })
     .click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
-    "LAVADO (50%)",
+    `LAVADO (${washPercent}%)`,
   );
   const png = page.waitForEvent("download");
   await page.getByRole("button", { name: "PNG", exact: true }).click();
@@ -164,7 +171,7 @@ test("live Supabase: dynamic products, private photos, sales, tickets, edits, sh
     .filter({ hasText: alpha })
     .getByRole("button", { name: "Editar", exact: true })
     .click();
-  await page.getByLabel("Precio negro (sin lavado)").fill("88888");
+  await page.getByLabel("Precio blanco", { exact: true }).fill("99999");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Guardar", exact: true })
@@ -184,7 +191,7 @@ test("live Supabase: dynamic products, private photos, sales, tickets, edits, sh
     .getByRole("button", { name: "Registrar venta", exact: true })
     .click();
   await expect(page.getByRole("dialog", { name: /Comprobante/ })).toContainText(
-    "52.500",
+    expectedTwo,
   );
   await page.getByRole("button", { name: "Cerrar", exact: true }).click();
   // Delivery retains weekly usage: no second quota deduction.
@@ -202,7 +209,7 @@ test("live Supabase: dynamic products, private photos, sales, tickets, edits, sh
     .getByRole("button", { name: "Registrar venta", exact: true })
     .click();
   await expect(page.getByRole("dialog", { name: /Comprobante/ })).toContainText(
-    "52.500",
+    expectedTwo,
   );
   await page.getByRole("button", { name: "Cerrar", exact: true }).click();
   await page.getByRole("link", { name: "Stock semanal", exact: true }).click();
@@ -235,14 +242,14 @@ test("live Supabase: dynamic products, private photos, sales, tickets, edits, sh
   await expect(page.locator(".report-preview")).toContainText(
     org.toUpperCase(),
   );
-  await expect(page.locator(".report-preview")).toContainText("52.500");
+  await expect(page.locator(".report-preview")).toContainText(expectedTwo);
   const csv = page.waitForEvent("download");
   await page.getByRole("button", { name: "Descargar CSV" }).click();
   const csvFile = await csv;
   expect(csvFile.suggestedFilename()).toMatch(/\.csv$/);
   const csvContent = await readFile((await csvFile.path())!, "utf8");
   expect(csvContent).toContain(org);
-  expect(csvContent).toContain('"52500"');
+  expect(csvContent).toContain('"' + twoTotal + '"');
   const xlsx = page.waitForEvent("download");
   await page.getByRole("button", { name: "Descargar Excel" }).click();
   const xlsxFile = await xlsx;
@@ -254,7 +261,7 @@ test("live Supabase: dynamic products, private photos, sales, tickets, edits, sh
     .getWorksheet("Pedidos")!
     .eachRow((row) => exportedRows.push(row.values as unknown[]));
   expect(
-    exportedRows.some((row) => row.includes(org) && row.includes(52500)),
+    exportedRows.some((row) => row.includes(org) && row.includes(twoTotal)),
   ).toBeTruthy();
   expect(workbook.getWorksheet("Productos")!.rowCount).toBeGreaterThan(1);
   await page.getByRole("link", { name: "Pedidos", exact: true }).click();

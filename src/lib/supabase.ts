@@ -17,7 +17,9 @@ export const db = createClient(
 export async function rows<T>(table: string): Promise<T[]> {
   const result: T[] = [];
   for (let offset = 0; ; offset += 1000) {
-    let query = db.from(table).select("*");
+    let query = db
+      .from(table)
+      .select(table === "prices" ? "product_id,white" : "*");
     const columns =
       table === "prices"
         ? ["product_id"]

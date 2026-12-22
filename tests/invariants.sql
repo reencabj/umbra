@@ -28,7 +28,7 @@ select pg_temp.assert_ok((select sum(physical_stock)=(select stock from test_bas
 do $$ declare o public.orders; p uuid; begin
  select * into o from public.orders where historical order by number limit 1;
  select product_id into p from public.order_items where order_id=o.id limit 1;
- perform public.save_order(jsonb_build_object('crafting_version',1,'id',o.id,'version',o.version,'organization_id',o.organization_id,'payment','white','status','delivered','items',jsonb_build_array(jsonb_build_object('product_id',p,'quantity',1))));
+ perform public.save_order(jsonb_build_object('crafting_version',1,'pricing_version',2,'id',o.id,'version',o.version,'organization_id',o.organization_id,'payment','white','status','delivered','items',jsonb_build_array(jsonb_build_object('product_id',p,'quantity',1))));
  perform pg_temp.assert_ok((select occurred_at is null and business_date='2026-10-27' and stock_exempt and historical from public.orders where id=o.id),'historical correction preserves date without invented time');
  perform pg_temp.assert_ok((select count(*)=10 from public.orders where historical),'historical edit replaces, never duplicates');
  perform pg_temp.assert_ok(public.import_history()=0,'reimport never duplicates corrected history');
@@ -38,12 +38,12 @@ insert into public.organizations(id,name,code) values('33333333-3333-4333-8333-3
 do $$ declare a uuid; b uuid; oid uuid; oid2 uuid; rec public.orders; payload jsonb; blocked boolean:=false;
 begin
  select id into a from public.products where name='Pistola Puissance'; select id into b from public.products where name='Pistola .50';
- payload:=jsonb_build_object('crafting_version',1,'request_key',gen_random_uuid(),'organization_id','33333333-3333-4333-8333-333333333333','payment','white','status','pending','items',jsonb_build_array(jsonb_build_object('product_id',a,'quantity',3),jsonb_build_object('product_id',b,'quantity',2)));
+ payload:=jsonb_build_object('crafting_version',1,'pricing_version',2,'request_key',gen_random_uuid(),'organization_id','33333333-3333-4333-8333-333333333333','payment','white','status','pending','items',jsonb_build_array(jsonb_build_object('product_id',a,'quantity',3),jsonb_build_object('product_id',b,'quantity',2)));
  oid:=public.save_order(payload); select * into rec from public.orders where id=oid;
  perform pg_temp.assert_ok(rec.total=67500 and rec.washing=0,'white price');
  perform pg_temp.assert_ok(public.save_order(payload)=oid,'double submit is idempotent');
  perform pg_temp.assert_ok((select physical_stock=0 and reserved=0 from public.stock where id=a),'pending consumes only organization quota');
- begin perform public.save_order(jsonb_build_object('crafting_version',1,'request_key',gen_random_uuid(),'organization_id','33333333-3333-4333-8333-333333333333','payment','black','status','confirmed','items',jsonb_build_array(jsonb_build_object('product_id',b,'quantity',1))));exception when others then blocked:=sqlerrm like 'Cupo excedido%';end;
+ begin perform public.save_order(jsonb_build_object('crafting_version',1,'pricing_version',2,'request_key',gen_random_uuid(),'organization_id','33333333-3333-4333-8333-333333333333','payment','black','status','confirmed','items',jsonb_build_array(jsonb_build_object('product_id',b,'quantity',1))));exception when others then blocked:=sqlerrm like 'Cupo excedido%';end;
  perform pg_temp.assert_ok(blocked,'shared and accumulated category limits across payment methods');
  -- Delivery preserves original prices and consumes physical stock exactly once.
  perform public.save_order(payload||jsonb_build_object('id',oid,'version',rec.version,'status','delivered'));
@@ -51,14 +51,14 @@ begin
  select * into rec from public.orders where id=oid;
  perform public.cancel_order(oid,rec.version);perform public.cancel_order(oid,rec.version);
  perform pg_temp.assert_ok((select physical_stock=0 from public.stock where id=a),'cancellation leaves unlimited supply unchanged');
- oid2:=public.save_order(jsonb_build_object('crafting_version',1,'request_key',gen_random_uuid(),'organization_id','33333333-3333-4333-8333-333333333333','payment','black','status','confirmed','items',jsonb_build_array(jsonb_build_object('product_id',a,'quantity',1))));
+ oid2:=public.save_order(jsonb_build_object('crafting_version',1,'pricing_version',2,'request_key',gen_random_uuid(),'organization_id','33333333-3333-4333-8333-333333333333','payment','black','status','confirmed','items',jsonb_build_array(jsonb_build_object('product_id',a,'quantity',1))));
  select * into rec from public.orders where id=oid2;
- perform pg_temp.assert_ok(rec.subtotal=17500 and rec.washing=8750 and rec.total=26250,'black washing exactly once');
+ perform pg_temp.assert_ok(rec.subtotal=12500 and rec.washing=6250 and rec.total=18750,'black washing exactly once');
  perform public.save_product((select to_jsonb(p)||jsonb_build_object('white',99999,'black',88888) from public.products p where id=a));
- perform pg_temp.assert_ok((select unit_price=17500 from public.order_items where order_id=oid2),'historical price after catalog change');
- payload:=jsonb_build_object('crafting_version',1,'id',oid2,'version',rec.version,'organization_id','33333333-3333-4333-8333-333333333333','payment','black','status','confirmed','items',jsonb_build_array(jsonb_build_object('product_id',a,'quantity',2)));
+ perform pg_temp.assert_ok((select unit_price=12500 from public.order_items where order_id=oid2),'historical price after catalog change');
+ payload:=jsonb_build_object('crafting_version',1,'pricing_version',2,'id',oid2,'version',rec.version,'organization_id','33333333-3333-4333-8333-333333333333','payment','black','status','confirmed','items',jsonb_build_array(jsonb_build_object('product_id',a,'quantity',2)));
  perform public.save_order(payload);
- perform pg_temp.assert_ok((select total=52500 and washing_bps=5000 from public.orders where id=oid2),'edit retains original price and washing');
+ perform pg_temp.assert_ok((select total=37500 and washing_bps=5000 from public.orders where id=oid2),'edit retains original price and washing');
  perform pg_temp.assert_ok((select count(*)=2 from public.orders where organization_id='33333333-3333-4333-8333-333333333333'),'edit does not create additional order');
  blocked:=false;begin perform public.save_order(payload);exception when others then blocked:=sqlerrm like 'El pedido cambió%';end;
  perform pg_temp.assert_ok(blocked,'stale edit rejected');
@@ -70,9 +70,9 @@ do $$ declare c uuid; p uuid; oid uuid; blocked boolean:=false; begin
  p:=public.save_product(jsonb_build_object('name','__TEST PRODUCT__','category_id',c,'white',1,'black',1,'low_stock',2));
 
  insert into public.limit_exceptions(organization_id,category_id,weekly_limit) values('33333333-3333-4333-8333-333333333333',c,null);
- oid:=public.save_order(jsonb_build_object('crafting_version',1,'request_key',gen_random_uuid(),'organization_id','33333333-3333-4333-8333-333333333333','payment','black','status','confirmed','items',jsonb_build_array(jsonb_build_object('product_id',p,'quantity',3))));
+ oid:=public.save_order(jsonb_build_object('crafting_version',1,'pricing_version',2,'request_key',gen_random_uuid(),'organization_id','33333333-3333-4333-8333-333333333333','payment','black','status','confirmed','items',jsonb_build_array(jsonb_build_object('product_id',p,'quantity',3))));
  perform pg_temp.assert_ok((select total=5 and washing=2 from public.orders where id=oid),'half-up round once per subtotal');
- perform public.save_order(jsonb_build_object('crafting_version',1,'request_key',gen_random_uuid(),'organization_id','33333333-3333-4333-8333-333333333333','payment','white','status','delivered','items',jsonb_build_array(jsonb_build_object('product_id',p,'quantity',1000))));
+ perform public.save_order(jsonb_build_object('crafting_version',1,'pricing_version',2,'request_key',gen_random_uuid(),'organization_id','33333333-3333-4333-8333-333333333333','payment','white','status','delivered','items',jsonb_build_array(jsonb_build_object('product_id',p,'quantity',1000))));
  perform pg_temp.assert_ok((select physical_stock=0 from public.products where id=p),'unlimited delivery succeeds with zero physical stock');
  perform pg_temp.assert_ok((select count(*)=(select movements from test_baseline) from public.inventory_movements),'sales generate no warehouse movements');
 end $$;

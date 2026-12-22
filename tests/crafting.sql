@@ -12,7 +12,7 @@ select pg_temp.craft_assert((select material_name='Cobre' and material_quantity=
 do $$ declare p uuid; mk uuid; oid uuid; newer uuid; o public.orders; payload jsonb; blocked boolean:=false; begin
  select id into p from public.products where name='Pistola Puissance';
  select id into mk from public.products where name='MK26';
- payload:=jsonb_build_object('crafting_version',1,'request_key',gen_random_uuid(),'organization_id','43333333-3333-4333-8333-333333333333','payment','white','status','confirmed','items',jsonb_build_array(jsonb_build_object('product_id',p,'quantity',3,'material_quantity',0,'part_quantity',0)));
+ payload:=jsonb_build_object('crafting_version',1,'pricing_version',2,'request_key',gen_random_uuid(),'organization_id','43333333-3333-4333-8333-333333333333','payment','white','status','confirmed','items',jsonb_build_array(jsonb_build_object('product_id',p,'quantity',3,'material_quantity',0,'part_quantity',0)));
  begin perform public.save_order(payload-'crafting_version');exception when others then blocked:=sqlerrm like 'Actualizá la página%';end;
  perform pg_temp.craft_assert(blocked,'cached old clients must refresh before accepting new requirements');
  blocked:=false;

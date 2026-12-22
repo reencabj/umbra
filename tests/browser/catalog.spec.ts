@@ -3,10 +3,14 @@ import { readFile } from "node:fs/promises";
 
 let photoRequests: string[][] = [];
 let craftWrites: Record<string, unknown>[] = [];
+let productWrites: Record<string, unknown>[] = [];
 test.beforeEach(async ({ page }, testInfo) => {
   photoRequests = [];
   craftWrites = [];
-  const withCrafting = testInfo.title.includes("crafting");
+  productWrites = [];
+  const withCrafting =
+    testInfo.title.includes("crafting") ||
+    testInfo.title.includes("order pricing");
   const withPhotos = testInfo.title.includes("photo cache");
   const profile = {
     id: "fixture-user",
@@ -149,6 +153,10 @@ test.beforeEach(async ({ page }, testInfo) => {
     tables.products = catalog.products;
     tables.prices = catalog.prices;
   }
+  if (testInfo.title.includes("order pricing")) {
+    (tables.settings[0] as any).washing_bps = 4000;
+    for (const price of tables.prices as any[]) price.black = price.white * 7;
+  }
   await page.addInitScript(
     ({ token, expires, user }) => {
       localStorage.setItem(
@@ -182,11 +190,12 @@ test.beforeEach(async ({ page }, testInfo) => {
       route.request().method() === "POST"
     ) {
       const { p } = route.request().postDataJSON();
+      productWrites.push(p);
       const existing = tables.products.find((v: any) => v.id === p.id);
       Object.assign(existing!, p);
       Object.assign(
         tables.prices.find((v: any) => v.product_id === p.id)!,
-        { white: p.white, black: p.black },
+        { white: p.white, black: p.white },
       );
       return route.fulfill({
         status: 200,
@@ -213,14 +222,16 @@ test.beforeEach(async ({ page }, testInfo) => {
           ...line,
           product_name: product.name,
           order_id: "craft-sale",
-          unit_price: price[p.payment],
+          unit_price: price.white,
         };
       });
       const subtotal = items.reduce(
         (a: number, i: any) => a + i.quantity * i.unit_price,
         0,
       );
-      const washing = p.payment === "black" ? Math.round(subtotal * 0.5) : 0;
+      const washBps = (tables.settings[0] as any).washing_bps;
+      const washing =
+        p.payment === "black" ? Math.round((subtotal * washBps) / 10000) : 0;
       tables.order_items.push(...items);
       tables.orders.push({
         id: "craft-sale",
@@ -233,7 +244,7 @@ test.beforeEach(async ({ page }, testInfo) => {
         status: p.status,
         subtotal,
         washing,
-        washing_bps: p.payment === "black" ? 5000 : 0,
+        washing_bps: p.payment === "black" ? washBps : 0,
         total: subtotal + washing,
         version: 1,
       });
@@ -633,4 +644,62 @@ test("crafting recipes are editable and the compact mobile catalog retains three
     ),
   ).toBeTruthy();
   await page.screenshot({ path: "work/crafting-mobile.png", fullPage: true });
+});
+
+test("order pricing uses only white product prices and adds forty percent once to the entire order", async ({
+  page,
+}) => {
+  await page.goto("./#/products");
+  await expect(
+    page.getByRole("columnheader", { name: "Precio negro", exact: true }),
+  ).toHaveCount(0);
+  const ammo = page
+    .getByRole("row")
+    .filter({ has: page.getByText("Balas", { exact: true }) });
+  await ammo.getByRole("button", { name: "Editar", exact: true }).click();
+  await expect(page.getByLabel("Precio blanco", { exact: true })).toHaveValue(
+    "60",
+  );
+  await expect(page.getByLabel(/Precio negro/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(productWrites[0]).not.toHaveProperty("black");
+  await page.getByRole("link", { name: "Nueva venta", exact: true }).click();
+  await page.getByLabel("Organización", { exact: true }).selectOption("org-0");
+  await page
+    .getByLabel("Cantidad Pistola Puissance", { exact: true })
+    .fill("1");
+  await page
+    .getByLabel("Cantidad Cargador Puissance", { exact: true })
+    .fill("1");
+  await page.getByLabel("Cantidad Balas", { exact: true }).fill("10");
+  await expect(page.locator(".grand-total")).toContainText("8.100");
+  await page.getByRole("button", { name: "Negro", exact: true }).click();
+  await expect(page.locator(".grand-total")).toContainText("11.340");
+  await expect(page.locator(".summary-totals")).toContainText("3.240");
+  await expect(page.locator(".summary-totals")).toContainText("40%");
+  await expect(
+    page
+      .locator(".product-card")
+      .filter({
+        has: page.getByRole("heading", {
+          name: "Pistola Puissance",
+          exact: true,
+        }),
+      })
+      .locator(".unit-price"),
+  ).toContainText("7.000");
+  await page.getByRole("button", { name: "Blanco", exact: true }).click();
+  await expect(page.locator(".grand-total")).toContainText("8.100");
+  await page.getByRole("button", { name: "Negro", exact: true }).click();
+  await expect(page.locator(".grand-total")).toContainText("11.340");
+  await page
+    .getByRole("button", { name: "Confirmar pedido", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Registrar venta", exact: true })
+    .click();
+  await expect(page.locator("#ticket-export")).toContainText("11.340");
+  await expect(page.locator("#ticket-export")).toContainText("LAVADO (40%)");
+  expect(craftWrites[0]).toHaveProperty("pricing_version", 2);
 });

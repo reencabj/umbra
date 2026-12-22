@@ -47,7 +47,6 @@ export interface Product extends Recipe {
 export interface Price {
   product_id: string;
   white: number;
-  black: number;
 }
 export interface Organization {
   id: string;
